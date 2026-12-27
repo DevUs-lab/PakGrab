@@ -153,7 +153,7 @@ WebP images, lazy loading, Brotli or gzip compression.
 - Do not copy code, logos or design from FDM, IDM or other apps.
 
 ## 14. Progress
-- [ ] Phase 1: Plan and folder structure
+- [x] Phase 1: Plan and folder structure — commit 20d1f83, pushed 2025
 - [ ] Phase 2: Android app
 - [ ] Phase 3: Desktop app (Windows, Linux)
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
