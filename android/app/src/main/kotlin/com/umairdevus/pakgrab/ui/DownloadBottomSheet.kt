@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,7 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Refresh
@@ -137,12 +136,12 @@ private fun SheetLoadingSkeleton() {
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
-        // Thumbnail skeleton
+        // Thumbnail skeleton — same 16:9 box the loaded state uses.
         ShimmerBox(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(MaterialTheme.shapes.medium),
         )
         Spacer(Modifier.height(16.dp))
         // Title line 1
@@ -150,7 +149,7 @@ private fun SheetLoadingSkeleton() {
             modifier = Modifier
                 .fillMaxWidth(0.9f)
                 .height(18.dp)
-                .clip(RoundedCornerShape(4.dp)),
+                .clip(MaterialTheme.shapes.extraSmall),
         )
         Spacer(Modifier.height(8.dp))
         // Title line 2
@@ -158,7 +157,7 @@ private fun SheetLoadingSkeleton() {
             modifier = Modifier
                 .fillMaxWidth(0.6f)
                 .height(18.dp)
-                .clip(RoundedCornerShape(4.dp)),
+                .clip(MaterialTheme.shapes.extraSmall),
         )
         Spacer(Modifier.height(20.dp))
         // Format row skeleton
@@ -167,13 +166,13 @@ private fun SheetLoadingSkeleton() {
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(MaterialTheme.shapes.small),
             )
             ShimmerBox(
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(MaterialTheme.shapes.small),
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -182,7 +181,7 @@ private fun SheetLoadingSkeleton() {
             modifier = Modifier
                 .width(180.dp)
                 .height(36.dp)
-                .clip(RoundedCornerShape(50.dp)),
+                .clip(MaterialTheme.shapes.extraLarge),
         )
         Spacer(Modifier.height(20.dp))
         // Download button skeleton
@@ -190,7 +189,7 @@ private fun SheetLoadingSkeleton() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(RoundedCornerShape(50.dp)),
+                .clip(MaterialTheme.shapes.extraLarge),
         )
         Spacer(Modifier.height(8.dp))
     }
@@ -216,45 +215,46 @@ private fun SheetLoadedContent(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
-        // Thumbnail
-        AnimatedVisibility(visible = state.info.thumbnailUrl != null) {
-            SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(state.info.thumbnailUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = "Video thumbnail",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(12.dp)),
-                loading = {
-                    ShimmerBox(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f),
-                    )
-                },
-                error = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
+        // Thumbnail — fixed 16:9 container reserved up front (also filled with a
+        // neutral surface while loading) so the sheet's layout never shifts.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (state.info.thumbnailUrl != null) {
+                SubcomposeAsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(state.info.thumbnailUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = "Video thumbnail",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    loading = {
+                        ShimmerBox(modifier = Modifier.fillMaxSize())
+                    },
+                    error = {
                         Text(
                             text = "No preview",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                },
-            )
+                    },
+                )
+            } else {
+                Text(
+                    text = "No preview",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
-        if (state.info.thumbnailUrl != null) Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp))
 
         // Title
         Text(

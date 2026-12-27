@@ -5,9 +5,13 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.umairdevus.pakgrab.ShareIntentHandler.ShareResult
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.repository.DownloadRepository
+import com.umairdevus.pakgrab.data.settings.SettingsRepository
+import com.umairdevus.pakgrab.data.settings.Theme
 import com.umairdevus.pakgrab.ui.DownloadBottomSheet
 import com.umairdevus.pakgrab.ui.theme.PakGrabTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,6 +37,9 @@ class ShareActivity : ComponentActivity() {
     @Inject
     lateinit var downloadRepository: DownloadRepository
 
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -55,7 +62,12 @@ class ShareActivity : ComponentActivity() {
             }
             is ShareResult.Valid -> {
                 setContent {
-                    PakGrabTheme {
+                    // Same stored DataStore theme as MainActivity, so the shared
+                    // bottom sheet matches the theme chosen in Settings.
+                    val appTheme by settingsRepository.theme.collectAsState(
+                        initial = Theme.SYSTEM
+                    )
+                    PakGrabTheme(appTheme = appTheme) {
                         DownloadBottomSheet(
                             url = result.url,
                             onDismiss = { finish() },

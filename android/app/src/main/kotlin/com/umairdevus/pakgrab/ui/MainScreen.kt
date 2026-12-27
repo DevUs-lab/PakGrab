@@ -1,5 +1,16 @@
 package com.umairdevus.pakgrab.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowCircleDown
 import androidx.compose.material.icons.filled.Settings
@@ -7,6 +18,8 @@ import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,9 +27,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 
-/** Bottom-nav destination descriptor. */
+/** Bottom-nav / rail destination descriptor. */
 private data class NavDestination(
     val label: String,
     val icon: ImageVector,
@@ -30,41 +45,91 @@ private val destinations = listOf(
 )
 
 /**
- * Root composable that hosts the bottom navigation bar and the three main
- * tab screens: [DownloadListScreen], [HistoryScreen], and [SettingsScreen].
+ * Root composable hosting the three main tab screens:
+ * [DownloadListScreen], [HistoryScreen], and [SettingsScreen].
  *
- * Tab selection is remembered across recompositions (not across process death —
- * the app always opens on Downloads, which is intentional).
+ * Layout adapts to the window size:
+ * - Compact (phones): bottom [NavigationBar] and a single content pane.
+ * - Expanded (window width > 600 dp — tablets/laptops): a [NavigationRail]
+ *   on the start edge, and the Downloads/History screens render themselves as
+ *   two panes (list + detail) via their `twoPane` flag.
+ *
+ * Tab changes animate with a fade + horizontal slide; tab selection is
+ * remembered across recompositions (the app intentionally reopens on
+ * Downloads after process death).
  */
 @Composable
 fun MainScreen() {
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                destinations.forEachIndexed { index, dest ->
-                    NavigationBarItem(
-                        selected = selectedIndex == index,
-                        onClick = { selectedIndex = index },
-                        icon = {
-                            Icon(
-                                imageVector = dest.icon,
-                                contentDescription = dest.contentDescription,
-                            )
-                        },
-                        label = { Text(dest.label) },
-                    )
+    BoxWithConstraints {
+        val twoPane = maxWidth > 600.dp
+
+        val content: @Composable () -> Unit = {
+            AnimatedContent(
+                targetState = selectedIndex,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val direction = if (forward) 1 else -1
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { direction * it / 8 })
+                        .togetherWith(
+                            fadeOut(tween(180)) +
+                                    slideOutHorizontally(tween(180)) { -direction * it / 8 }
+                        )
+                },
+                label = "tab_transition",
+            ) { index ->
+                when (index) {
+                    0 -> DownloadListScreen(twoPane = twoPane)
+                    1 -> HistoryScreen(twoPane = twoPane)
+                    else -> SettingsScreen()
                 }
             }
-        },
-    ) { _ ->
-        // Render only the selected tab; the others are discarded (not kept in back-stack).
-        // This is simpler and more memory-efficient than NavHost for 3 flat tabs.
-        when (selectedIndex) {
-            0 -> DownloadListScreen()
-            1 -> HistoryScreen()
-            2 -> SettingsScreen()
+        }
+
+        if (twoPane) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                NavigationRail {
+                    destinations.forEachIndexed { index, dest ->
+                        NavigationRailItem(
+                            selected = selectedIndex == index,
+                            onClick = { selectedIndex = index },
+                            icon = {
+                                Icon(
+                                    imageVector = dest.icon,
+                                    contentDescription = dest.contentDescription,
+                                )
+                            },
+                            label = { Text(dest.label) },
+                        )
+                    }
+                }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    content()
+                }
+            }
+        } else {
+            Scaffold(
+                bottomBar = {
+                    NavigationBar {
+                        destinations.forEachIndexed { index, dest ->
+                            NavigationBarItem(
+                                selected = selectedIndex == index,
+                                onClick = { selectedIndex = index },
+                                icon = {
+                                    Icon(
+                                        imageVector = dest.icon,
+                                        contentDescription = dest.contentDescription,
+                                    )
+                                },
+                                label = { Text(dest.label) },
+                            )
+                        }
+                    }
+                },
+            ) { _ ->
+                content()
+            }
         }
     }
 }

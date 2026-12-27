@@ -10,10 +10,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 
 /**
  * Animated shimmer placeholder used in download and history item thumbnails.
@@ -32,11 +32,11 @@ internal fun ShimmerBox(modifier: Modifier = Modifier) {
         label = "shimmer_x",
     )
 
-    val shimmerColors = listOf(
-        Color(0xFFE0E0E0),
-        Color(0xFFF5F5F5),
-        Color(0xFFE0E0E0),
-    )
+    // Derived from the active color scheme so skeletons read correctly in both
+    // light and dark themes.
+    val base = MaterialTheme.colorScheme.surfaceVariant
+    val highlight = MaterialTheme.colorScheme.surface
+    val shimmerColors = listOf(base, highlight, base)
     val brush = Brush.linearGradient(
         colors = shimmerColors,
         start = Offset(translateX, 0f),
