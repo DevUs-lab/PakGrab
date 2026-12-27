@@ -192,6 +192,14 @@ cut into the stem as negative space. Flat, no text, original.
 ## 14. Progress
 - [x] Phase 1: Plan and folder structure — commit 20d1f83, pushed 2025
 - [ ] Phase 2: Android app
+  - Jobs 2.1–2.7 done and pushed (app scaffold, share entry point, bottom sheet,
+    main screen with downloads/history/settings/about, theme + tablet layout).
+  - Job 2.8 done: instrumented tests under `android/app/src/androidTest/`
+    (ShareFlowTest, DatabaseTest, PauseResumeTest) with Hilt test setup,
+    Room in-memory DB and WorkManager test init. Compiled and packaged;
+    run on a device/emulator with
+    `gradlew.bat :app:connectedDebugAndroidTest` from `android/`.
+
 - [ ] Phase 3: Desktop app (Windows, Linux)
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
