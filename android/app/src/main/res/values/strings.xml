@@ -7,4 +7,13 @@
     <string name="notif_channel_completed_desc">Shown when a download finishes</string>
     <string name="notif_channel_errors_name">Errors</string>
     <string name="notif_channel_errors_desc">Shown when a download fails</string>
+
+    <!-- ShareActivity -->
+    <string name="share_error_no_url">No link was received. Please try sharing again.</string>
+    <string name="share_error_not_a_url">This doesn\'t look like a video link.</string>
+    <string name="share_already_downloading">Already downloading — %1$s</string>
+    <string name="share_already_queued">Already queued</string>
+    <string name="share_already_completed">Already downloaded</string>
+    <string name="share_already_paused">Download paused — resuming from bottom sheet</string>
+    <string name="share_already_failed">Previous attempt failed — retrying from bottom sheet</string>
 </resources>
