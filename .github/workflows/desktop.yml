@@ -1,0 +1,48 @@
+name: Desktop CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Build Linux distribution
+        run: ./gradlew packageDistributionForCurrentOS
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: desktop/build/compose/binaries/main/**
+
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Build Windows MSI
+        run: .\gradlew.bat packageMsi
+      - name: Upload Windows MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows-msi
+          path: desktop/build/compose/binaries/main/msi/*.msi

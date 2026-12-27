@@ -1,0 +1,11 @@
+{
+  "name": "pakgrab-extension",
+  "version": "1.0.0",
+  "description": "PakGrab browser extension build tooling",
+  "scripts": {
+    "build": "echo 'No build step in Phase 1'",
+    "zip:chrome": "cd src && zip -r ../dist/pakgrab-extension-chrome.zip . && cd ..",
+    "zip:firefox": "cd src && zip -r ../dist/pakgrab-extension-firefox.zip . && cd .."
+  },
+  "devDependencies": {}
+}

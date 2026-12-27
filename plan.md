@@ -1,0 +1,178 @@
+# PakGrab: Project Plan
+
+## 0. Instructions for any AI working on this project
+- Read this whole file before writing code.
+- Check section 14 (Progress) and continue from the first unfinished phase.
+- Follow the work loop in section 0.1 for every job.
+- Ask the owner if anything is unclear. Do not guess.
+- Do not change a decision in this file without asking.
+- Check the latest stable versions and official docs before adding dependencies.
+- After each phase, update section 14 and record new decisions here.
+- The owner is vibe coding, so give simple, exact steps and commands.
+
+## 0.1 Work loop (required)
+Split each phase into small jobs. For each job:
+1. Build the job.
+2. Test it: run the build, automated tests and lint. Add tests for new features.
+3. If anything fails, fix it and run all tests again. Never start the next job while a test is failing.
+4. When everything passes, commit with a clear message (one job per commit).
+5. Push to the remote Git repository and confirm the push worked.
+6. Mark the job done in this file and start the next job without waiting.
+
+Rules:
+- Never delete, skip or weaken a test just to make it pass.
+- Never commit keys, keystores, passwords or tokens. Check the changes before each commit.
+- Never force push or rewrite history.
+- Stop and ask the owner if the same failure remains after 3 attempts, the push fails, a decision or password is needed, or a test needs a real device.
+- At the end of each phase, report what was done, what was tested and how the owner can test it, then continue.
+- If no remote repository is set up, help the owner create one before the first push.
+
+## 1. Owner
+- Developer: Umair Saeed
+- Email: umairdevus@gmail.com
+- Country: Pakistan
+- Coding tool at the start: OpenCode
+
+## 2. Product
+- Name: **PakGrab** (same in installer, taskbar, start menu and window title)
+- Credit line: "PakGrab by Umair Saeed"
+- Android application ID: `com.umairdevus.pakgrab`
+- Type: video downloader
+- Platforms: Android, Windows, Linux, plus a browser extension
+- Distribution: website and GitHub Releases
+- Name availability: not fully checked. Check GitHub, Play Store and domain.
+
+## 3. Goals
+- Download videos from as many sites as possible.
+- On Android, share a video link to PakGrab and download it.
+- Work on any internet connection, with or without a VPN.
+- Very fast downloads.
+- Excellent UI and UX.
+- Show a Download button on top of videos in the browser.
+
+## 4. Known limits (be honest with users)
+- No app can download every video without errors.
+- DRM-protected services (Netflix, Prime Video etc.) are not supported. Never bypass DRM.
+- Sites change often, so the download engine must be updated regularly.
+- A site may block a VPN server's IP address. PakGrab can retry and advise, but cannot guarantee success.
+- Speed also depends on the site and the user's connection.
+- Users should download only what they have permission to. Some sites, such as YouTube, forbid downloading in their terms.
+
+## 5. Tech stack
+Native apps. These choices were proposed to the owner and put in the OpenCode prompt.
+- Android: Kotlin, Jetpack Compose, Material 3
+- Android engine: `io.github.junkfood02.youtubedl-android` (library + ffmpeg)
+- Windows and Linux: Kotlin Compose Multiplatform desktop
+- Desktop bundled tools: yt-dlp, FFmpeg, Deno (needed for YouTube)
+- Extension: Manifest V3 (Chrome, Edge, Brave, Firefox)
+
+## 6. Features
+### Android
+- Appears in the Share menu for links.
+- Shared link opens a bottom sheet: thumbnail, title, quality, MP4 or MP3.
+- Background downloads with a foreground service.
+
+### Desktop (Windows and Linux)
+- Paste link, clipboard detection, drag and drop.
+
+### All apps
+- Queue, pause, resume, retry
+- Playlist support
+- Download history with search
+- Notifications
+- Choose download folder
+- Several downloads at once (user setting)
+- About screen: developer name, email, country
+
+### Browser extension
+- "Download" button over videos on web pages.
+- Sends the page URL to the desktop app through Native Messaging.
+- If the desktop app is missing, show an install link.
+
+## 7. Speed
+- Concurrent fragment downloads.
+- Resume partial files.
+- Parallel downloads.
+
+## 8. Reliability and VPN
+- Auto-update yt-dlp without an app update, and verify the download.
+- If an engine update fails, return to the last working version.
+- Set connection and stall timeouts. Retry with backoff.
+- Detect network changes and resume.
+- If blocked while a VPN is active, say so and suggest another VPN server or excluding the app (split tunneling).
+- Plain-language errors with a "Copy log" button.
+- For protected videos, tell the user the video is protected.
+
+## 9. UI and UX
+- Clean, modern, consistent across platforms.
+- Dark and light themes, smooth animations and transitions.
+- Progress with speed and time left.
+- Skeleton loaders while video info loads.
+- Helpful empty and error states.
+- No layout shifts. Fits phones, tablets and laptops.
+- Download in at most 2 taps.
+
+## 10. Quality and security rules
+- Debounce history search by 300 ms.
+- Lazy-load thumbnails and long history lists.
+- Use parameterized queries for the local database.
+- Run downloads and conversion in a background queue.
+- Never pass URLs through a shell. Validate URLs and file names.
+- Keep no API keys or secrets inside the app.
+- Local JSON logs with a download ID. Remove private tokens from logged URLs.
+- The extension talks only to our app. Collect no user data.
+- Write integration tests for share, download, pause and resume.
+
+### Not needed now (no server or accounts)
+Redis, load balancers, multiple servers, payments, passwords, roles, cookie settings, API rate limiting, server backups, OpenTelemetry, P95 alerts. Revisit if a backend is added.
+
+### Website
+WebP images, lazy loading, Brotli or gzip compression.
+
+## 11. Browser extension packaging
+- No store accounts yet. Package for manual install.
+- Chrome, Edge, Brave: one shared build, "Load unpacked" from the unzipped package.
+- Firefox: temporary loading now, placeholder for Mozilla signing.
+
+### Brave
+- Register the Native Messaging host for Brave on Windows and Linux. Check Brave's current paths.
+- Test the Download button with Brave Shields on and off.
+- Install: open `brave://extensions`, turn on Developer mode, unzip, click "Load unpacked".
+
+## 12. Signing and CI (GitHub Actions)
+- No keystore or certificates yet. Use GitHub Actions secrets as placeholders.
+- Builds must work without them: debug-signed APK for testing, unsigned Windows installer.
+- Give step-by-step instructions to create the Android release keystore.
+- Create the keystore before the first public release and back it up. Losing it blocks updates.
+- Never commit keys or passwords to Git.
+- Unsigned Windows installers will likely show a SmartScreen warning.
+
+## 13. Licenses
+- youtubedl-android is GPL-3.0, so plan to release PakGrab's source under GPL-3.0.
+- Follow the licenses of all bundled tools.
+- Do not copy code, logos or design from FDM, IDM or other apps.
+
+## 14. Progress
+- [ ] Phase 1: Plan and folder structure
+- [ ] Phase 2: Android app
+- [ ] Phase 3: Desktop app (Windows, Linux)
+- [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
+- [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
+
+## 15. Release on GitHub (required for every finished version)
+A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.
+1. Set the version number (start at v0.1.0) and update CHANGELOG.md.
+2. Commit, push and create a Git tag such as `v0.1.0`.
+3. GitHub Actions builds the files for the finished platforms: APK, Windows installer, DEB/AppImage, extension ZIP.
+4. Create a **draft** GitHub Release with these files, release notes, install steps and SHA-256 checksums.
+5. Ask the owner to install and test the files on real devices.
+6. Publish only after the owner approves. Then start the next version.
+
+Rules:
+- Until all planned platforms are finished, mark releases as "pre-release".
+- Never publish a debug-signed APK. Create the release keystore before the first public Android release.
+- Never replace files in a published release. Fix problems in a new version (for example v0.1.1).
+
+## 16. Website and repository (to do)
+- README, LICENSE (GPL-3.0) and install steps
+- Website with download links and developer details

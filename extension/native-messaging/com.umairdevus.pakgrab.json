@@ -1,0 +1,10 @@
+{
+  "name": "com.umairdevus.pakgrab",
+  "description": "PakGrab native messaging host",
+  "path": "",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://EXTENSION_ID/",
+    "firefox-extension://pakgrab@umairdevus.com/"
+  ]
+}

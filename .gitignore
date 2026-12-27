@@ -1,0 +1,31 @@
+# Android
+*.jks
+*.keystore
+local.properties
+.gradle/
+build/
+*.apk
+!android/app/build/outputs/apk/debug/*.apk
+
+# Desktop
+desktop/build/
+desktop/.gradle/
+
+# Extension
+extension/node_modules/
+extension/dist/
+*.zip
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Secrets
+*.env
+.env*
+secrets/
+*.b64
