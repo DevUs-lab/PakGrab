@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PakGrab</string>
+    <string name="notif_channel_downloads_name">Downloads</string>
+    <string name="notif_channel_downloads_desc">Shown while downloads are active</string>
+    <string name="notif_channel_completed_name">Completed</string>
+    <string name="notif_channel_completed_desc">Shown when a download finishes</string>
+    <string name="notif_channel_errors_name">Errors</string>
+    <string name="notif_channel_errors_desc">Shown when a download fails</string>
 </resources>
