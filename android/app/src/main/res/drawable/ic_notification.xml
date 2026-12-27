@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Notification icon: white symbol on transparent background.
+  Size: 24×24 dp (standard notification icon size).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Scale factor 24/512 = 0.046875 -->
+    <!-- Arrow stem: x=216 y=80 w=80 h=230 rx=40 → x=10.1 y=3.75 w=3.75 h=10.8 rx=1.9 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="
+          M12,3.75
+          a1.875,1.875 0 0 1 1.875,1.875
+          l0,7
+          a1.875,1.875 0 0 1 -3.75,0
+          l0,-7
+          a1.875,1.875 0 0 1 1.875,-1.875z"/>
+
+    <!-- Arrow head: polygon 256,420  108,252  404,252 → 12,19.7  5.1,11.8  18.9,11.8 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,19.7 L5.1,11.8 L18.9,11.8 Z"/>
+
+    <!-- Base bar: x=128 y=430 w=256 h=22 → x=6 y=20.2 w=12 h=1 rx=0.5 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.5,20.2 a0.5,0.5 0 0 1 0.5,-0.5 l10,0 a0.5,0.5 0 0 1 0.5,0.5 l0,1 a0.5,0.5 0 0 1 -0.5,0.5 l-10,0 a0.5,0.5 0 0 1 -0.5,-0.5z"/>
+
+</vector>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Option C: Stacked symbol. Play triangle sits on top of a bold downward arrow. 
+       Silhouette reads clearly as a single glyph even at 16px. -->
+
+  <!-- Background: deep green squircle (superellipse approximated with large-radius rect) -->
+  <rect width="512" height="512" rx="128" fill="#155F38"/>
+
+  <!-- Play triangle — upper half, centered -->
+  <!-- Equilateral-ish triangle pointing right, vertically centered in upper half -->
+  <polygon points="176,100 176,272 356,186" fill="#FFFFFF"/>
+
+  <!-- Connecting bridge: short white rect linking triangle base to arrow stem -->
+  <rect x="230" y="262" width="52" height="28" rx="0" fill="#FFFFFF"/>
+
+  <!-- Arrow stem — lower half -->
+  <rect x="230" y="278" width="52" height="110" rx="26" fill="#FFFFFF"/>
+
+  <!-- Arrowhead -->
+  <polygon points="256,440 170,338 342,338" fill="#FFFFFF"/>
+
+  <!-- Base bar -->
+  <rect x="148" y="450" width="216" height="20" rx="10" fill="#FFFFFF"/>
+</svg>

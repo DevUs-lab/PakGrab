@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Option B: Play-arrow merge. A right-pointing play triangle morphs into a downward arrow at its tip. Clean geometric. -->
+
+  <!-- Background: deep forest green circle -->
+  <circle cx="256" cy="256" r="256" fill="#176B3E"/>
+
+  <!-- Play triangle, shifted slightly left of center -->
+  <polygon points="150,148 150,364 340,256" fill="#FFFFFF"/>
+
+  <!-- Downward arrow overlaid at the right tip of the play triangle -->
+  <!-- Stem -->
+  <rect x="318" y="200" width="52" height="130" rx="26" fill="#176B3E"/>
+  <!-- Arrowhead pointing down from the right tip -->
+  <polygon points="344,370 294,290 394,290" fill="#176B3E"/>
+
+  <!-- Re-draw: merged symbol — play tri with arrow emerging from tip -->
+  <!-- White arrow stem growing down-right from triangle tip -->
+  <rect x="322" y="210" width="46" height="110" rx="23" fill="#FFFFFF" opacity="0.0"/>
+
+  <!-- Clean merged version: play-arrow as single white path -->
+  <!-- Arrow body: thick rounded rectangle pointing down from center-right -->
+  <rect x="314" y="196" width="54" height="120" rx="27" fill="#FFFFFF"/>
+  <polygon points="341,355 291,275 391,275" fill="#FFFFFF"/>
+
+  <!-- Base line -->
+  <rect x="295" y="368" width="92" height="18" rx="9" fill="#FFFFFF"/>
+</svg>

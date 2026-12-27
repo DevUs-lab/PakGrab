@@ -147,7 +147,44 @@ WebP images, lazy loading, Brotli or gzip compression.
 - Never commit keys or passwords to Git.
 - Unsigned Windows installers will likely show a SmartScreen warning.
 
-## 13. Licenses
+## 12b. Icon design
+
+### Selected design
+Master SVG: `icon-concepts/selected.svg` — rounded-square deep green (#1A7A4A) background,
+bold white download arrow (stem + wide chevron head + base bar) with a play-triangle notch
+cut into the stem as negative space. Flat, no text, original.
+
+### Design rules
+- Bold download arrow combined with a play triangle.
+- Colors: deep green (#1A7A4A) with white symbol.
+- Flat, simple and original. No text. Do not copy any other app or use logos of video sites.
+- Must be clear at 16 px — simplify small sizes if needed.
+- Generate every size from the master SVG; never hand-draw a size from scratch.
+
+### Required files (generate all from master SVG)
+
+**Android**
+- Adaptive icon foreground: `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_foreground.xml` (vector, symbol only, inside central 66 dp circle of 108×108 dp canvas)
+- Adaptive icon background: `ic_launcher_background.xml` (solid #1A7A4A)
+- Adaptive icon monochrome/themed layer: `ic_launcher_monochrome.xml`
+- Legacy launcher PNGs: mipmap-mdpi (48), hdpi (72), xhdpi (96), xxhdpi (144), xxxhdpi (192)
+- Notification icon: white symbol on transparent background, 24×24 dp
+
+**Windows**
+- `assets/icons/pakgrab.ico` — multi-size: 16, 24, 32, 48, 64, 128, 256 px
+
+**Linux**
+- `assets/icons/pakgrab.svg` (copy of master SVG)
+- PNGs: 16, 24, 32, 48, 64, 128, 256, 512 px under `assets/icons/`
+
+**Extension**
+- `extension/icons/icon16.png`, `icon32.png`, `icon48.png`, `icon128.png`
+
+**Website**
+- `website/assets/favicon.ico` (16, 32, 48 px)
+- `website/assets/icon512.png`
+
+### 13. Licenses
 - youtubedl-android is GPL-3.0, so plan to release PakGrab's source under GPL-3.0.
 - Follow the licenses of all bundled tools.
 - Do not copy code, logos or design from FDM, IDM or other apps.

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Option A: Arrow-through-circle. A bold down arrow pierces a rounded square. Play triangle sits inside the arrow head. -->
+
+  <!-- Background: deep green rounded square -->
+  <rect width="512" height="512" rx="96" fill="#1A7A4A"/>
+
+  <!-- Vertical stem of download arrow — thick white bar -->
+  <rect x="216" y="80" width="80" height="230" rx="40" fill="#FFFFFF"/>
+
+  <!-- Arrowhead: wide flat downward chevron -->
+  <polygon points="256,420 108,252 158,252 158,220 354,220 354,252 404,252" fill="#FFFFFF"/>
+
+  <!-- Play triangle cut into the arrowhead area (negative space / accent) -->
+  <!-- Small upward-pointing triangle inset in the stem, suggesting "play" -->
+  <polygon points="256,140 220,195 292,195" fill="#1A7A4A" opacity="0.55"/>
+
+  <!-- Bottom base line under arrow -->
+  <rect x="128" y="430" width="256" height="22" rx="11" fill="#FFFFFF"/>
+</svg>

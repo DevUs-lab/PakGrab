@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon foreground.
+  Canvas is 108×108 dp. The safe zone (guaranteed visible) is the central 72×72 dp.
+  The symbol is drawn inside the central 66 dp circle as required.
+  ViewBox maps 1 dp → ~4.267 units on a 512-unit grid, centered.
+  We use a 108dp canvas = 460.8 units, offset by (512-460.8)/2 = 25.6 on each side.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Arrow stem: centered horizontally, vertically in safe zone -->
+    <!-- Original 512: x=216 y=80 w=80 h=230, scaled to 108dp canvas -->
+    <!-- Scale factor: 108/512 = 0.2109375 -->
+    <!-- x=216*s=45.6, y=80*s=16.9, w=80*s=16.9, h=230*s=48.5, rx=40*s=8.4 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="
+          M54,17.5
+          a8.4,8.4 0 0 1 8.4,8.4
+          l0,31.7
+          a8.4,8.4 0 0 1 -16.8,0
+          l0,-31.7
+          a8.4,8.4 0 0 1 8.4,-8.4z"/>
+
+    <!-- Arrow head: polygon 256,420  108,252  404,252 scaled -->
+    <!-- 256*s=54, 420*s=88.6, 108*s=22.8, 252*s=53.1, 404*s=85.2 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,88.6 L22.8,53.1 L85.2,53.1 Z"/>
+
+    <!-- Base bar: x=128 y=430 w=256 h=22, scaled -->
+    <!-- x=27, y=90.7, w=54, h=4.6, rx=2.3 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="
+          M29.3,90.7
+          a2.3,2.3 0 0 1 2.3,-2.3
+          l45.4,0
+          a2.3,2.3 0 0 1 2.3,2.3
+          l0,4.6
+          a2.3,2.3 0 0 1 -2.3,2.3
+          l-45.4,0
+          a2.3,2.3 0 0 1 -2.3,-2.3z"/>
+
+    <!-- Play notch (negative space cut into stem): polygon 256,140  220,195  292,195 -->
+    <!-- 256*s=54, 140*s=29.5, 220*s=46.4, 195*s=41.1, 292*s=61.6 -->
+    <path
+        android:fillColor="#1A7A4A"
+        android:pathData="M54,29.5 L46.4,41.1 L61.6,41.1 Z"/>
+
+</vector>
