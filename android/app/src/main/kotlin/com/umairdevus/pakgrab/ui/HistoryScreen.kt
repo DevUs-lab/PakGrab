@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,9 +57,6 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
-
 /**
  * History tab — shows completed/failed/cancelled downloads with debounced search.
  *
@@ -85,53 +81,52 @@ fun HistoryScreen(
             TopAppBar(title = { Text("History") })
         },
     ) { paddingValues ->
-        Column(
+        // In two-pane mode the search field lives inside the list pane's
+        // column, so it spans only the list it filters — not the detail pane
+        // next to it.
+        Row(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            // Search bar
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { viewModel.setSearchQuery(it) },
-                placeholder = { Text("Search downloads…") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
-                    )
-                },
-                singleLine = true,
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+                    .fillMaxHeight()
+                    .weight(if (twoPane) 0.45f else 1f),
+            ) {
+                // Search bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { viewModel.setSearchQuery(it) },
+                    placeholder = { Text("Search downloads…") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                        )
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
 
-            if (history.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    HistoryEmptyState()
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
+                if (history.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        HistoryEmptyState()
+                    }
+                } else {
                     LazyColumn(
                         contentPadding = PaddingValues(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(0.dp),
-                        modifier = if (twoPane) {
-                            Modifier
-                                .fillMaxHeight()
-                                .weight(0.45f)
-                        } else {
-                            Modifier.fillMaxSize()
-                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                     ) {
                         items(history, key = { it.id }) { record ->
                             HistoryItem(
@@ -147,40 +142,32 @@ fun HistoryScreen(
                             )
                         }
                     }
+                }
+            }
 
-                    if (twoPane) {
-                        val selectedRecord = history.firstOrNull { it.id == selectedId }
-                        HorizontalDivider(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(1.dp),
-                        )
-                        if (selectedRecord != null) {
-                            HistoryDetailPane(
-                                record = selectedRecord,
-                                onDelete = { viewModel.delete(selectedRecord) },
-                                onReDownload = { viewModel.reDownload(selectedRecord) },
-                                modifier = Modifier
-                                    .weight(0.55f)
-                                    .padding(24.dp),
-                            )
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .weight(0.55f)
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    text = "Select a download to see its details",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
+            if (twoPane) {
+                val selectedRecord = history.selectedRecord(selectedId)
+                HorizontalDivider(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(1.dp),
+                )
+                if (selectedRecord != null) {
+                    HistoryDetailPane(
+                        record = selectedRecord,
+                        onDelete = { viewModel.delete(selectedRecord) },
+                        onReDownload = { viewModel.reDownload(selectedRecord) },
+                        modifier = Modifier
+                            .weight(0.55f)
+                            .padding(24.dp),
+                    )
+                } else {
+                    DetailPanePlaceholder(
+                        text = "Select a download to see its details",
+                        modifier = Modifier
+                            .weight(0.55f)
+                            .padding(24.dp),
+                    )
                 }
             }
         }
@@ -266,10 +253,10 @@ private fun HistoryItem(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     loading = { ShimmerBox(modifier = Modifier.fillMaxSize()) },
-                    error = { HistoryThumbnailPlaceholder() },
+                    error = { ThumbnailFallback(icon = Icons.Default.PlayCircle) },
                 )
             } else {
-                HistoryThumbnailPlaceholder()
+                ThumbnailFallback(icon = Icons.Default.PlayCircle)
             }
         }
 
@@ -284,22 +271,25 @@ private fun HistoryItem(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = historyMetadata(record),
+                text = historyMetadata(
+                    format = record.format,
+                    completedAt = record.completedAt,
+                    filePath = record.filePath,
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                // Compact phones keep inline actions; tablets show them in the
-                // detail pane only.
-                if (onClick == null) {
-                    HistoryActions(
-                        record = record,
-                        context = context,
-                        onDelete = onDelete,
-                        onReDownload = onReDownload,
-                    )
-                }
+                // Inline actions stay available in the two-pane layout too, so
+                // tablets can act on a row without selecting it first; the
+                // detail pane repeats the same actions for the selection.
+                HistoryActions(
+                    record = record,
+                    context = context,
+                    onDelete = onDelete,
+                    onReDownload = onReDownload,
+                )
             }
         }
     }
@@ -319,31 +309,13 @@ private fun HistoryDetailPane(
     val context = LocalContext.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Fixed 16:9 thumbnail container — same size in loading and loaded
-        // states, so nothing below it shifts.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            if (record.thumbnailUrl != null) {
-                SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(record.thumbnailUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "Thumbnail",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    loading = { ShimmerBox(modifier = Modifier.fillMaxSize()) },
-                    error = { HistoryThumbnailPlaceholder() },
-                )
-            } else {
-                HistoryThumbnailPlaceholder()
-            }
-        }
+        // Shared fixed 16:9 thumbnail container — same size in loading and
+        // loaded states, so nothing below it shifts.
+        DetailThumbnail(
+            thumbnailUrl = record.thumbnailUrl,
+            placeholderIcon = Icons.Default.PlayCircle,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Spacer(Modifier.height(16.dp))
         Text(
@@ -354,7 +326,11 @@ private fun HistoryDetailPane(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = historyMetadata(record),
+            text = historyMetadata(
+                format = record.format,
+                completedAt = record.completedAt,
+                filePath = record.filePath,
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -450,21 +426,6 @@ private fun HistoryActions(
     }
 }
 
-@Composable
-private fun HistoryThumbnailPlaceholder() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.PlayCircle,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
 /** Returns the downloaded [File] when its path is set and the file exists. */
 private fun fileOf(record: DownloadRecord): File? =
     if (record.filePath.isNotBlank()) File(record.filePath).takeIf { it.exists() } else null
@@ -482,27 +443,4 @@ private fun openDownloadedFile(context: android.content.Context, record: Downloa
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, "Open with"))
-}
-
-private fun historyMetadata(record: DownloadRecord): String = buildString {
-    append(record.format.uppercase())
-    if (record.completedAt != null) {
-        append(" · ")
-        append(
-            DateFormat.getDateInstance(DateFormat.SHORT)
-                .format(Date(record.completedAt))
-        )
-    }
-    val file = if (record.filePath.isNotBlank()) File(record.filePath) else null
-    if (file != null && file.exists()) {
-        append(" · ")
-        append(historyFormatFileSize(file.length()))
-    }
-}
-
-private fun historyFormatFileSize(bytes: Long): String = when {
-    bytes >= 1_000_000_000L -> "%.1f GB".format(bytes / 1_000_000_000.0)
-    bytes >= 1_000_000L -> "%.1f MB".format(bytes / 1_000_000.0)
-    bytes >= 1_000L -> "%.0f KB".format(bytes / 1_000.0)
-    else -> "$bytes B"
 }

@@ -10,6 +10,7 @@ import com.umairdevus.pakgrab.data.settings.Theme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +51,19 @@ class SettingsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = Theme.SYSTEM,
+        )
+
+    /**
+     * Same flow as [theme], but null until DataStore emits the persisted value.
+     * MainActivity gates first composition on it so no frame renders with the
+     * SYSTEM scheme before the stored Light/Dark choice arrives.
+     */
+    val themeSelection: StateFlow<Theme?> = settingsRepository.theme
+        .map { it as Theme? }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
         )
 
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)

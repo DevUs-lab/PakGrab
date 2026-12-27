@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -177,7 +176,7 @@ fun DownloadListScreen(
                     }
 
                     if (twoPane) {
-                        val selectedRecord = downloads.firstOrNull { it.id == selectedId }
+                        val selectedRecord = downloads.selectedRecord(selectedId)
                         HorizontalDivider(
                             modifier = Modifier
                                 .fillMaxHeight()
@@ -195,7 +194,7 @@ fun DownloadListScreen(
                                     .padding(24.dp),
                             )
                         } else {
-                            DetailPlaceholder(
+                            DetailPanePlaceholder(
                                 text = "Select a download to see its details",
                                 modifier = Modifier
                                     .weight(0.55f)
@@ -354,9 +353,8 @@ private fun DownloadItem(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                val speedMb = record.speedBytesPerSec / 1_000_000.0
                 Text(
-                    text = if (record.speedBytesPerSec > 0) "%.1f MB/s".format(speedMb) else "",
+                    text = formatSpeed(record.speedBytesPerSec),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -368,18 +366,17 @@ private fun DownloadItem(
             }
         }
 
-        // Compact phones keep the inline action buttons; tablets show them in
-        // the detail pane only.
-        if (onClick == null) {
-            Spacer(Modifier.height(8.dp))
-            DownloadActionsRow(
-                status = record.status,
-                onPause = onPause,
-                onResume = onResume,
-                onCancel = onCancel,
-                onRetry = onRetry,
-            )
-        }
+        // Inline actions stay available in the two-pane layout too, so tablets
+        // can act on a row without selecting it first; the detail pane repeats
+        // the same action row for the selection.
+        Spacer(Modifier.height(8.dp))
+        DownloadActionsRow(
+            status = record.status,
+            onPause = onPause,
+            onResume = onResume,
+            onCancel = onCancel,
+            onRetry = onRetry,
+        )
     }
 }
 
@@ -397,31 +394,13 @@ private fun DownloadDetailPane(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        // Fixed 16:9 thumbnail container — same size in loading and loaded
-        // states, so nothing below it shifts.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            if (record.thumbnailUrl != null) {
-                SubcomposeAsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(record.thumbnailUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = "Thumbnail",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    loading = { ShimmerBox(modifier = Modifier.fillMaxSize()) },
-                    error = { ThumbnailPlaceholder() },
-                )
-            } else {
-                ThumbnailPlaceholder()
-            }
-        }
+        // Shared fixed 16:9 thumbnail container — same size in loading and
+        // loaded states, so nothing below it shifts.
+        DetailThumbnail(
+            thumbnailUrl = record.thumbnailUrl,
+            placeholderIcon = Icons.Default.ArrowCircleDown,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Spacer(Modifier.height(16.dp))
         Text(
@@ -441,7 +420,10 @@ private fun DownloadDetailPane(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = downloadProgressCaption(record),
+                text = progressCaption(
+                    speedBytesPerSec = record.speedBytesPerSec,
+                    etaSeconds = record.etaSeconds,
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -467,38 +449,8 @@ private fun DownloadDetailPane(
     }
 }
 
-@Composable
-private fun ThumbnailPlaceholder() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.ArrowCircleDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun DetailPlaceholder(text: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
 // ---------------------------------------------------------------------------
-// Shared action row (list item on phones, detail pane on tablets)
+// Shared action row (list item and detail pane)
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -577,20 +529,4 @@ private fun StatusChip(status: DownloadStatus) {
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
         colors = AssistChipDefaults.assistChipColors(containerColor = containerColor),
     )
-}
-
-private fun downloadProgressCaption(record: DownloadRecord): String {
-    val speed = if (record.speedBytesPerSec > 0) {
-        "%.1f MB/s".format(record.speedBytesPerSec / 1_000_000.0)
-    } else {
-        ""
-    }
-    val eta = record.etaSeconds?.let { formatEta(it) } ?: ""
-    return listOf(speed, eta).filter { it.isNotBlank() }.joinToString(" · ")
-}
-
-private fun formatEta(seconds: Long): String = when {
-    seconds >= 3600 -> "%dh %02dm".format(seconds / 3600, (seconds % 3600) / 60)
-    seconds >= 60 -> "%dm %02ds".format(seconds / 60, seconds % 60)
-    else -> "${seconds}s"
 }

@@ -3,6 +3,7 @@ package com.umairdevus.pakgrab.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -47,10 +49,14 @@ import com.umairdevus.pakgrab.data.settings.Theme
  * - Theme selector (System / Light / Dark).
  * - "Check for yt-dlp update" button with result snackbar.
  * - About section with developer details and app version.
+ * - Tablet layout: when [twoPane] is set (window width > 600 dp) the settings
+ *   column is capped at a readable width and centered, so the rail layout's
+ *   content width stays consistent with the Downloads/History tabs.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    twoPane: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val concurrentDownloads by viewModel.concurrentDownloads.collectAsState()
@@ -84,13 +90,25 @@ fun SettingsScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(paddingValues),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (twoPane) {
+                            Modifier.widthIn(max = 720.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
             // ---- Concurrent downloads ----
             SectionHeader("Downloads")
             Text(
@@ -192,6 +210,7 @@ fun SettingsScreen(
             AboutRow(label = "Version", value = BuildConfig.VERSION_NAME)
 
             Spacer(Modifier.height(32.dp))
+            }
         }
     }
 }

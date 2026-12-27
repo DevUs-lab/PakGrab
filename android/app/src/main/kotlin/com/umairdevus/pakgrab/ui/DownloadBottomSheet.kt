@@ -389,13 +389,11 @@ private fun QualityDropdown(
     }
 }
 
-/** Format bytes as a human-readable string (KB / MB / GB). */
-private fun formatFileSize(bytes: Long): String = when {
-    bytes >= 1_000_000_000L -> "%.1f GB".format(bytes / 1_000_000_000.0)
-    bytes >= 1_000_000L     -> "%.1f MB".format(bytes / 1_000_000.0)
-    bytes >= 1_000L         -> "%.0f KB".format(bytes / 1_000.0)
-    else                    -> "$bytes B"
-}
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+// formatFileSize lives in UiFormatters.kt and is shared across the ui package.
 
 // ---------------------------------------------------------------------------
 // Error state

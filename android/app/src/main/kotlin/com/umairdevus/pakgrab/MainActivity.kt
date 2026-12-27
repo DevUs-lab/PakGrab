@@ -26,9 +26,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val appTheme by settingsViewModel.theme.collectAsState()
-            PakGrabTheme(appTheme = appTheme) {
-                MainScreen()
+            // Collect the stored choice as nullable so nothing composes until
+            // DataStore emits the persisted theme — no first-frame flash of the
+            // system scheme for users who picked Light or Dark.
+            val appTheme by settingsViewModel.themeSelection.collectAsState()
+            appTheme?.let { theme ->
+                PakGrabTheme(appTheme = theme) {
+                    MainScreen()
+                }
             }
         }
     }

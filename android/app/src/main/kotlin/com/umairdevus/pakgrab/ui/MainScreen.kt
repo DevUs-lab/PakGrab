@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 
 /** Bottom-nav / rail destination descriptor. */
 private data class NavDestination(
@@ -63,7 +62,7 @@ fun MainScreen() {
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
 
     BoxWithConstraints {
-        val twoPane = maxWidth > 600.dp
+        val twoPane = isExpandedWidth(maxWidth.value)
 
         val content: @Composable () -> Unit = {
             AnimatedContent(
@@ -82,7 +81,7 @@ fun MainScreen() {
                 when (index) {
                     0 -> DownloadListScreen(twoPane = twoPane)
                     1 -> HistoryScreen(twoPane = twoPane)
-                    else -> SettingsScreen()
+                    else -> SettingsScreen(twoPane = twoPane)
                 }
             }
         }

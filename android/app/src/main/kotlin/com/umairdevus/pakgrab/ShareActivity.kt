@@ -16,6 +16,7 @@ import com.umairdevus.pakgrab.ui.DownloadBottomSheet
 import com.umairdevus.pakgrab.ui.theme.PakGrabTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
@@ -63,15 +64,19 @@ class ShareActivity : ComponentActivity() {
             is ShareResult.Valid -> {
                 setContent {
                     // Same stored DataStore theme as MainActivity, so the shared
-                    // bottom sheet matches the theme chosen in Settings.
-                    val appTheme by settingsRepository.theme.collectAsState(
-                        initial = Theme.SYSTEM
-                    )
-                    PakGrabTheme(appTheme = appTheme) {
-                        DownloadBottomSheet(
-                            url = result.url,
-                            onDismiss = { finish() },
-                        )
+                    // bottom sheet matches the theme chosen in Settings. The
+                    // nullable emission gates content on the persisted choice,
+                    // avoiding a first frame in the system scheme.
+                    val appTheme by settingsRepository.theme
+                        .map { it as Theme? }
+                        .collectAsState(initial = null)
+                    appTheme?.let { theme ->
+                        PakGrabTheme(appTheme = theme) {
+                            DownloadBottomSheet(
+                                url = result.url,
+                                onDismiss = { finish() },
+                            )
+                        }
                     }
                 }
             }
