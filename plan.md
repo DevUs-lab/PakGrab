@@ -244,6 +244,14 @@ cut into the stem as negative space. Flat, no text, original.
   - Job 5.2 done: finished responsive website with WebP images, lazy loading,
     real GitHub release links, extension/native-host steps, honest limits,
     developer details, JSON-LD and Apache Brotli/gzip config.
+  - Job 5.3 done: versions aligned to 0.1.0 (Android, desktop, extension),
+    GPL-3.0 LICENSE added, README rewritten as UTF-8 with install/build/security/
+    release docs, CHANGELOG.md and release notes template + v0.1.0 notes added,
+    CI workflows enhanced (Android tests + debug APK, desktop tests + WiX + MSI
+    and DEB/AppImage, extension verify + ZIPs), new release workflow builds all
+    artifacts on `v*` tags and creates a draft pre-release with SHA-256 sums.
+  - Job 5.4 pending: tag v0.1.0, push, verify GitHub Actions release build and
+    draft pre-release, then owner testing and approval before publishing.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.

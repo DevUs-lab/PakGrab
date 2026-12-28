@@ -14,18 +14,28 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Build Linux distribution
-        run: ./gradlew packageDistributionForCurrentOS
+
+      - name: Fetch bundled tools (yt-dlp, FFmpeg, Deno)
+        run: bash scripts/fetch-tools.sh
+
+      - name: Test and build DEB + AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: ./gradlew test packageDeb packageAppImage --stacktrace
+
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-linux
-          path: desktop/build/compose/binaries/main/**
+          path: |
+            desktop/build/compose/binaries/main/deb/*.deb
+            desktop/build/compose/binaries/main/appimage/*.AppImage
 
   build-windows:
     runs-on: windows-latest
@@ -34,13 +44,28 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Build Windows MSI
-        run: .\gradlew.bat packageMsi
+
+      - name: Fetch bundled tools (yt-dlp, FFmpeg, Deno)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-tools.ps1
+
+      - name: Ensure WiX Toolset
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset --no-progress -y
+          }
+
+      - name: Test and build MSI
+        shell: pwsh
+        run: .\gradlew.bat test packageMsi --stacktrace
+
       - name: Upload Windows MSI
         uses: actions/upload-artifact@v4
         with:
