@@ -213,6 +213,9 @@ cut into the stem as negative space. Flat, no text, original.
   - Job 3.2 done: tool locator (bundled/user/PATH), no-shell ProcessBuilder
     runner, yt-dlp argument builder, progress parser, video info parser/fetch,
     download engine and checksum-verified yt-dlp updater with rollback + tests.
+  - Job 3.3 done: persistent bounded-concurrency DownloadController (enqueue,
+    pause, resume, retry, cancel, remove, crash recovery, network-failure
+    auto-retry), NetworkWatcher and unit tests.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
 
