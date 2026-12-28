@@ -5,17 +5,67 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PakGrab</title>
   <style>
-    body { font-family: system-ui, sans-serif; min-width: 280px; padding: 16px; }
-    h1 { font-size: 1.1rem; margin: 0 0 12px; }
-    button { width: 100%; padding: 10px; font-size: 1rem; cursor: pointer; border-radius: 6px; border: none; background: #1a73e8; color: #fff; }
-    button:hover { background: #1557b0; }
-    #status { margin-top: 10px; font-size: 0.85rem; color: #555; }
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      min-width: 300px;
+      margin: 0;
+      padding: 16px;
+      color: #18201c;
+      background: #f6f8f6;
+    }
+    .header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .logo {
+      width: 28px; height: 28px; border-radius: 8px; background: #1a7a4a;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 15px;
+    }
+    h1 { font-size: 1.05rem; margin: 0; font-weight: 700; }
+    .credit { font-size: 0.72rem; color: #5b6a60; margin-top: 1px; }
+    .page {
+      font-size: 0.76rem; color: #5b6a60; background: #fff;
+      border: 1px solid #dfe7e1; border-radius: 7px; padding: 7px 9px;
+      margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    button#downloadBtn {
+      width: 100%; padding: 10px 12px; font-size: 0.92rem; font-weight: 600;
+      cursor: pointer; border-radius: 8px; border: none;
+      background: #1a7a4a; color: #fff;
+      transition: background-color 120ms ease;
+    }
+    button#downloadBtn:hover { background: #145c38; }
+    button#downloadBtn:disabled { opacity: 0.7; cursor: default; }
+    #status { margin-top: 10px; font-size: 0.82rem; color: #3e4c43; min-height: 1.2em; }
+    #status.ok { color: #145c38; font-weight: 600; }
+    #status.error { color: #b3261e; }
+    #installBox {
+      display: none; margin-top: 10px; padding: 10px;
+      border: 1px solid #cfe3d6; border-radius: 8px; background: #eaf5ee;
+      font-size: 0.8rem; color: #18201c;
+    }
+    #installBox.show { display: block; }
+    #installLink {
+      display: inline-block; margin-top: 6px; font-weight: 700;
+      color: #1a7a4a; text-decoration: underline; cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <h1>PakGrab</h1>
-  <button id="downloadBtn">Download this page</button>
-  <div id="status"></div>
+  <div class="header">
+    <span class="logo" aria-hidden="true">↓</span>
+    <div>
+      <h1>PakGrab</h1>
+      <div class="credit">PakGrab by Umair Saeed</div>
+    </div>
+  </div>
+  <div id="page" class="page">Checking this page…</div>
+  <button id="downloadBtn" type="button">Download this page</button>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="installBox">
+    <div id="installMessage">The PakGrab desktop app is not installed or the native host is not registered.</div>
+    <a id="installLink" href="https://github.com/DevUs-lab/PakGrab/releases/latest" target="_blank" rel="noopener noreferrer">Get PakGrab</a>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

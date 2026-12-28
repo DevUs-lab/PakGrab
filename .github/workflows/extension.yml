@@ -11,17 +11,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create dist directory
-        run: mkdir -p extension/dist
-      - name: Zip for Chrome / Edge / Brave
-        run: cd extension/src && zip -r ../../extension/dist/pakgrab-extension-chrome.zip .
-      - name: Zip for Firefox
-        run: cd extension/src && zip -r ../../extension/dist/pakgrab-extension-firefox.zip .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify extension manifest and scripts
+        working-directory: extension
+        run: npm run verify
+
+      - name: Package for Chrome / Edge / Brave
+        run: |
+          mkdir -p extension/dist
+          cd extension/src
+          zip -r ../dist/pakgrab-extension-chrome.zip .
+
+      - name: Package for Firefox
+        run: |
+          cd extension/src
+          zip -r ../dist/pakgrab-extension-firefox.zip .
+
       - name: Upload Chrome/Edge/Brave extension
         uses: actions/upload-artifact@v4
         with:
           name: extension-chrome-edge-brave
           path: extension/dist/pakgrab-extension-chrome.zip
+
       - name: Upload Firefox extension
         uses: actions/upload-artifact@v4
         with:

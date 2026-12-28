@@ -4,7 +4,9 @@
   "path": "",
   "type": "stdio",
   "allowed_origins": [
-    "chrome-extension://EXTENSION_ID/",
-    "firefox-extension://pakgrab@umairdevus.com/"
+    "chrome-extension://himefljaniiinhkedhbgeagiidmicoeh/"
+  ],
+  "allowed_extensions": [
+    "pakgrab@umairdevus.com"
   ]
 }

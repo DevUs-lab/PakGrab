@@ -225,6 +225,15 @@ cut into the stem as negative space. Flat, no text, original.
     concurrency, clipboard/auto-update/notifications toggles, tool status,
     yt-dlp update); about screen; tray notifications and unit tests.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
+  - Job 4.1 done: MV3 extension with fixed public key/id, Shadow DOM Download
+    button overlay on videos (all frames, fullscreen aware, no external
+    requests), background native-messaging bridge with URL validation and
+    install/not-running/error states, popup status + install link, stable icon
+    paths, Windows/Linux native-host installers for Chrome, Chromium, Edge,
+    Brave and Firefox (wrappers call `PakGrab --native-host`), Node tests +
+    manifest/file verification script, extension CI updated.
+  - Note: live browser + installed desktop/native-host manual test still
+    needed on a real desktop; automated JS tests and packaging checks pass.
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
 
 ## 15. Release on GitHub (required for every finished version)

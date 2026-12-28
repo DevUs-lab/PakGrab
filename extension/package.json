@@ -1,11 +1,14 @@
 {
   "name": "pakgrab-extension",
-  "version": "1.0.0",
-  "description": "PakGrab browser extension build tooling",
+  "version": "0.1.0",
+  "description": "PakGrab browser extension (Chrome, Edge, Brave, Firefox)",
+  "private": true,
   "scripts": {
-    "build": "echo 'No build step in Phase 1'",
-    "zip:chrome": "cd src && zip -r ../dist/pakgrab-extension-chrome.zip . && cd ..",
-    "zip:firefox": "cd src && zip -r ../dist/pakgrab-extension-firefox.zip . && cd .."
+    "test": "node --test tests/*.test.mjs",
+    "verify": "node --test tests/*.test.mjs && node scripts/verify.mjs",
+    "build": "npm run verify",
+    "zip:chrome": "node scripts/verify.mjs && mkdir -p dist && cd src && zip -r ../dist/pakgrab-extension-chrome.zip .",
+    "zip:firefox": "node scripts/verify.mjs && mkdir -p dist && cd src && zip -r ../dist/pakgrab-extension-firefox.zip ."
   },
   "devDependencies": {}
 }
