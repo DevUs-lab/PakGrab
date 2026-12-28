@@ -234,6 +234,9 @@ cut into the stem as negative space. Flat, no text, original.
     manifest/file verification script, extension CI updated.
   - Note: live browser + installed desktop/native-host manual test still
     needed on a real desktop; automated JS tests and packaging checks pass.
+- Android device smoke (2026-12-28): debug APK v0.1.0 (arm64-v8a) installed and
+  launched on owner's Infinix X6837 (Android 13); no startup crash. Functional
+  device tests and the connectedDebugAndroidTest suite are still pending.
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
   - Job 5.1 done: desktop version 0.1.0, MSI/DEB/AppImage packaging with app
     icons and metadata, Compose `resources/common/tools` layout, Windows/Linux
