@@ -210,6 +210,9 @@ cut into the stem as negative space. Flat, no text, original.
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename
     validation, error messages, JSON stores for history/settings, redacted
     JSON-lines logger and unit tests.
+  - Job 3.2 done: tool locator (bundled/user/PATH), no-shell ProcessBuilder
+    runner, yt-dlp argument builder, progress parser, video info parser/fetch,
+    download engine and checksum-verified yt-dlp updater with rollback + tests.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
 
