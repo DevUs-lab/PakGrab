@@ -216,6 +216,8 @@ cut into the stem as negative space. Flat, no text, original.
   - Job 3.3 done: persistent bounded-concurrency DownloadController (enqueue,
     pause, resume, retry, cancel, remove, crash recovery, network-failure
     auto-retry), NetworkWatcher and unit tests.
+  - Job 3.4 done: Native Messaging framing (`--native-host`), token-protected
+    loopback bridge to the running app, URL validation and tests.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
 
