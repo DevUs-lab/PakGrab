@@ -2,8 +2,11 @@ package com.umairdevus.pakgrab
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.umairdevus.pakgrab.ShareIntentHandler.ShareResult
 import com.umairdevus.pakgrab.data.model.DownloadRecord
@@ -32,14 +35,32 @@ import javax.inject.Inject
  *
  * The bottom sheet itself fetches video info over the network with yt-dlp,
  * so a full end-to-end share → sheet → download run needs a real device with
- * connectivity; nothing here fakes that result.
+ * connectivity; nothing here fakes that result.  The sheet's compose path is
+ * nevertheless instrumented: [sheetComposeRule] launches ShareActivity with a
+ * valid shared URL (the ACTION_SEND intent a real share produces), and the
+ * sheet is asserted by its test tag in whichever state the info fetch leaves
+ * it — loading skeleton, loaded content or error content — so the assertion
+ * fails open to network conditions, never fakes success.
  */
 @RunWith(AndroidJUnit4::class)
 @HiltAndroidTest
 class ShareFlowTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
+
+    /**
+     * Real device-level launch of [ShareActivity] with a valid shared URL.
+     * The activity runs its full Valid branch: it composes DownloadBottomSheet
+     * (instead of toasting and finishing), and the sheet fetches video info
+     * over the network in the background.
+     */
+    @get:Rule(order = 1)
+    val sheetActivityScenarioRule: ActivityScenarioRule<ShareActivity> =
+        ActivityScenarioRule(shareIntent(SHEET_URL))
+
+    @get:Rule(order = 2)
+    val sheetComposeRule = createEmptyComposeRule()
 
     @Inject
     lateinit var repository: DownloadRepository
@@ -51,6 +72,8 @@ class ShareFlowTest {
         const val DOWNLOADING_URL = "https://www.youtube.com/watch?v=shareflow2"
         const val PAUSED_URL = "https://www.youtube.com/watch?v=shareflow3"
         const val COMPLETED_URL = "https://www.youtube.com/watch?v=shareflow4"
+        const val SHEET_URL = "https://example.com/videos/share-sheet-compose"
+        const val ACTIVITY_ACTIVE_URL = "https://example.com/videos/share-activity-active"
         val ACTIVE_STATUSES = setOf(
             DownloadStatus.QUEUED,
             DownloadStatus.DOWNLOADING,
@@ -61,6 +84,9 @@ class ShareFlowTest {
     @Before
     fun setUp() {
         hiltRule.inject()
+        // The in-memory test database is a process-wide Singleton shared with
+        // the other androidTest classes; start this class from empty rows.
+        runBlocking { TestRecords.clearDatabase(repository) }
     }
 
     // ------------------------------------------------------------------
@@ -182,6 +208,41 @@ class ShareFlowTest {
         scenario.onActivity { activity ->
             assertTrue(
                 "ShareActivity must finish itself for text that is not a URL",
+                activity.isFinishing
+            )
+        }
+        scenario.close()
+    }
+
+    @Test
+    fun shareActivityWithValidUrlComposesTheBottomSheet() {
+        // The compose rule launched ShareActivity with an ACTION_SEND intent
+        // carrying a valid URL, so the activity took the Valid branch.  The
+        // sheet must therefore be composed in some state; which one depends
+        // on the network fetch, so only existence of the sheet content node
+        // is asserted here.
+        sheetComposeRule.waitForIdle()
+        sheetComposeRule.onNodeWithTag("download_sheet_content").assertExists()
+    }
+
+    @Test
+    fun shareActivityForAlreadyActiveUrlToastsAndFinishesItself() {
+        insert(TestRecords.record(
+            id = "share-activity-active",
+            url = ACTIVITY_ACTIVE_URL,
+            status = DownloadStatus.DOWNLOADING,
+        ))
+
+        val scenario: ActivityScenario<ShareActivity> =
+            ActivityScenario.launch(Intent(context, ShareActivity::class.java).apply {
+                action = Intent.ACTION_SEND
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, ACTIVITY_ACTIVE_URL)
+            })
+
+        scenario.onActivity { activity ->
+            assertTrue(
+                "ShareActivity must finish itself when the shared URL is already downloading",
                 activity.isFinishing
             )
         }

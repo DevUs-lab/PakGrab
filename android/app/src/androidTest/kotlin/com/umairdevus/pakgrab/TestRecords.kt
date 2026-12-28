@@ -2,6 +2,8 @@ package com.umairdevus.pakgrab
 
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
+import com.umairdevus.pakgrab.data.repository.DownloadRepository
+import kotlinx.coroutines.flow.first
 
 /**
  * Shared [DownloadRecord] factory for the instrumented tests.
@@ -30,4 +32,15 @@ object TestRecords {
         completedAt = null,
         errorMessage = null,
     )
+
+    /**
+     * Removes every row from the shared in-memory test database.
+     *
+     * The Singleton database spans all test classes in one instrumentation
+     * process, so each class clears it in @Before to stay independent of rows
+     * inserted elsewhere.
+     */
+    suspend fun clearDatabase(repository: DownloadRepository) {
+        repository.getAll().first().forEach { repository.delete(it) }
+    }
 }

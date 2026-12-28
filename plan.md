@@ -199,6 +199,12 @@ cut into the stem as negative space. Flat, no text, original.
     Room in-memory DB and WorkManager test init. Compiled and packaged;
     run on a device/emulator with
     `gradlew.bat :app:connectedDebugAndroidTest` from `android/`.
+  - Job 2.8 review fixes done: added sheet test tag + Compose UI test for the
+    valid share URL path, disabled network auto-resume in queue tests,
+    asserted fresh resumed work + worker input resume flag, and isolated DB
+    rows per test class. Unit tests, androidTest compile/package and
+    assembleDebug pass; device run still pending because no emulator/device
+    is attached in this environment.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)

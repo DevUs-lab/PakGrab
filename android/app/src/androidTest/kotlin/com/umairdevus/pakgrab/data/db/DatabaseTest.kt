@@ -37,6 +37,9 @@ class DatabaseTest {
     @Before
     fun setUp() {
         hiltRule.inject()
+        // The in-memory test database is a process-wide Singleton shared with
+        // the other androidTest classes; start this class from empty rows.
+        runBlocking { TestRecords.clearDatabase(repository) }
     }
 
     // ------------------------------------------------------------------
@@ -114,11 +117,13 @@ class DatabaseTest {
         repository.insert(TestRecords.record(
             id = "db-search-partial",
             url = "https://example.com/videos/partial",
-            title = "Alpha feline recording",
+            title = "Gala felt-tip marker",
         ))
 
-        // '%a fel%' must match "Alpha feline recording" through the parameterized
-        // LIKE query — the term is a bound argument, never SQL text.
+        // '%a fel%' must match "Gala felt-tip marker" through the parameterized
+        // LIKE query — the term is a bound argument, never SQL text.  The title
+        // deliberately avoids the terms used by the other search tests so this
+        // class's exact-list assertions stay order-independent.
         val partial = repository.search("a fel").first()
         assertEquals(listOf("db-search-partial"), partial.map { it.id })
     }
@@ -148,7 +153,7 @@ class DatabaseTest {
         repository.insert(TestRecords.record(
             id = "db-search-none",
             url = "https://example.com/videos/none",
-            title = "Alpha feline recording",
+            title = "Quiet yawning probe",
         ))
 
         assertTrue(repository.search("zebra").first().isEmpty())

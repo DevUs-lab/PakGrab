@@ -11,6 +11,7 @@ import com.umairdevus.pakgrab.MainActivity
 import com.umairdevus.pakgrab.TestRecords
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.repository.DownloadRepository
+import com.umairdevus.pakgrab.worker.DownloadWorker
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
@@ -33,6 +34,13 @@ import javax.inject.Inject
  * executes.  Status writes that the worker would perform are applied through
  * the repository, exactly as [com.umairdevus.pakgrab.worker.DownloadWorker]
  * does.
+ *
+ * Status-transition gap (stated explicitly): the PAUSED → DOWNLOADING
+ * transition after a resume is written by DownloadWorker.doWork, which the
+ * queue-boundary WorkManager mock never runs.  The resume assertions below
+ * therefore anchor in queue-observable facts — fresh unfinished unique work
+ * and the resume=true flag in the worker's input data, which is the exact
+ * contract DownloadWorker reads to call the engine's resume path.
  *
  * MainActivity is kept in the foreground for the whole test so the queue's
  * foreground-service start/stop calls are legal on API 26+.
@@ -64,6 +72,13 @@ class PauseResumeTest {
     @Before
     fun setUp() {
         hiltRule.inject()
+        // The shared in-memory database spans every androidTest class in this
+        // instrumentation process; start from an empty table.
+        runBlocking { TestRecords.clearDatabase(repository) }
+        // Keep the network-regained auto-resume path out of the picture: on a
+        // connected emulator an onAvailable callback would re-enqueue the
+        // paused record mid-test and replace the cancelled unique work chain.
+        queue.autoResumeOnConnectivityRegained = false
         val context: Context = ApplicationProvider.getApplicationContext()
         // Keep the app process in the foreground while the queue starts and
         // stops DownloadService.
@@ -92,12 +107,12 @@ class PauseResumeTest {
         awaitUntil("download becomes active") {
             queue.activeDownloads.value.contains(DOWNLOAD_ID)
         }
-        assertTrue(
-            "WorkManager should hold unique work for the download",
-            workInfoStates().isNotEmpty()
-        )
+        val originalWork = workInfos().firstOrNull()
+            ?: error("WorkManager should hold unique work for the download")
 
-        // Engine boundary: the worker reports the download as started.
+        // Engine boundary: the worker reports the download as started.  This
+        // write (status + progress) verifies the repository/DAO path the
+        // worker uses; queue.pause below performs its own production writes.
         runBlocking {
             repository.updateStatus(DOWNLOAD_ID, DownloadStatus.DOWNLOADING)
             repository.updateProgress(DOWNLOAD_ID, 25, 2_048L, 60L)
@@ -116,27 +131,33 @@ class PauseResumeTest {
         assertEquals(DownloadStatus.PAUSED, persistedStatus())
         assertFalse(queue.activeDownloads.value.contains(DOWNLOAD_ID))
 
-        // Resume: new unique work is enqueued, the id is active again and the
-        // resumed download reports DOWNLOADING from the engine boundary.
+        // Resume: fresh unique work (distinct from the cancelled chain) is
+        // enqueued and the id is active again.
         queue.resume(record)
         awaitUntil("resumed download becomes active") {
             queue.activeDownloads.value.contains(DOWNLOAD_ID)
         }
-        awaitUntil("resumed work is enqueued") {
-            workInfoStates().any { !it.isFinished }
+        awaitUntil("resumed work is fresh unfinished unique work") {
+            workInfos().any { !it.state.isFinished && it.id != originalWork.id }
         }
 
-        runBlocking {
-            repository.updateStatus(DOWNLOAD_ID, DownloadStatus.DOWNLOADING)
-            repository.updateProgress(DOWNLOAD_ID, 60, 4_096L, 30L)
-        }
-
-        val resumed = runBlocking { repository.getById(DOWNLOAD_ID) }
-        assertEquals(DownloadStatus.DOWNLOADING, resumed?.status)
-        assertEquals(60, resumed?.progressPercent)
-        assertEquals(4_096L, resumed?.speedBytesPerSec)
-        assertEquals(30L, resumed?.etaSeconds)
+        // The resumed worker request carries the resume flag and the download
+        // identity — exactly the input DownloadWorker reads to call the
+        // engine's resume path (KEY_RESUME → engine.resume).  WorkInfo does
+        // not expose input data, so the request is asserted through the
+        // queue's recorded enqueue contract.
+        val resumedInput = queue.lastEnqueuedInputData(DOWNLOAD_ID)
+        assertEquals(DOWNLOAD_ID, resumedInput?.getString(DownloadWorker.KEY_DOWNLOAD_ID))
+        assertEquals(DOWNLOAD_URL, resumedInput?.getString(DownloadWorker.KEY_URL))
+        assertEquals(record.format, resumedInput?.getString(DownloadWorker.KEY_FORMAT_ID))
+        assertEquals(true, resumedInput?.getBoolean(DownloadWorker.KEY_RESUME, false))
         assertTrue(queue.activeDownloads.value.contains(DOWNLOAD_ID))
+
+        // Queue-boundary status contract: resume re-enqueues work but leaves
+        // the record PAUSED; the PAUSED → DOWNLOADING transition belongs to
+        // DownloadWorker.doWork, which this queue-boundary mock never runs
+        // (stated gap — nothing here fakes that transition).
+        assertEquals(DownloadStatus.PAUSED, persistedStatus())
     }
 
     // -------------------------------------------------------------------------
@@ -148,9 +169,11 @@ class PauseResumeTest {
             ?: error("Record $DOWNLOAD_ID disappeared from the database")
     }
 
-    private fun workInfoStates(): List<WorkInfo.State> =
+    private fun workInfos(): List<WorkInfo> =
         workManager.getWorkInfosForUniqueWork(DOWNLOAD_ID).get()
-            .map { it.state }
+
+    private fun workInfoStates(): List<WorkInfo.State> =
+        workInfos().map { it.state }
 
     private fun awaitUntil(conditionLabel: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + AWAIT_TIMEOUT_MS

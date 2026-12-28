@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,6 +64,13 @@ class DownloadQueue @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * Input data of the most recent work request enqueued per download id.
+     * Lets instrumented tests assert on the worker request contract (resume
+     * flag, download id, url) without running any worker body.
+     */
+    private val enqueuedInputDataById = ConcurrentHashMap<String, Data>()
+
     // IDs currently running in WorkManager
     private val _activeDownloads = MutableStateFlow<Set<String>>(emptySet())
     val activeDownloads: StateFlow<Set<String>> = _activeDownloads.asStateFlow()
@@ -70,6 +79,17 @@ class DownloadQueue @Inject constructor(
     private val pending = ArrayDeque<DownloadRecord>()
 
     private var connectivityRegistered = false
+
+    /**
+     * When false, the connectivity callback is never registered, so network
+     * regained cannot auto-resume records. Instrumented tests set this to
+     * false to keep the pause → resume segment of the lifecycle deterministic
+     * on a connected emulator (otherwise an onAvailable callback firing while
+     * a record is PAUSED re-enqueues it outside the test's control).
+     */
+    @VisibleForTesting
+    @Volatile
+    var autoResumeOnConnectivityRegained = true
 
     // -------------------------------------------------------------------------
     // Public API
@@ -104,6 +124,15 @@ class DownloadQueue @Inject constructor(
             if (_activeDownloads.value.isEmpty()) stopService()
         }
     }
+
+    /**
+     * Input data of the most recent work request enqueued for [downloadId];
+     * test-visible so instrumented tests can assert the worker request
+     * contract (resume flag, download id, url) without running worker bodies.
+     */
+    @VisibleForTesting
+    fun lastEnqueuedInputData(downloadId: String): Data? =
+        enqueuedInputDataById[downloadId]
 
     /** Resume a previously PAUSED download. */
     fun resume(record: DownloadRecord) {
@@ -152,6 +181,10 @@ class DownloadQueue @Inject constructor(
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
+
+        // Recorded before the enqueue call so a test observing the new work
+        // chain always finds the request data already in place.
+        enqueuedInputDataById[record.id] = inputData
 
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(inputData)
@@ -243,6 +276,7 @@ class DownloadQueue @Inject constructor(
 
     private fun ensureConnectivityCallback() {
         if (connectivityRegistered) return
+        if (!autoResumeOnConnectivityRegained) return
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
