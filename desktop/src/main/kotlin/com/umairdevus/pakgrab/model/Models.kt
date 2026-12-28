@@ -36,6 +36,7 @@ data class AppSettings(
     val concurrentDownloads: Int = 2,
     val clipboardDetection: Boolean = true,
     val autoUpdateYtDlp: Boolean = true,
+    val notificationsEnabled: Boolean = true,
     val ytDlpPath: String = "",
 )
 

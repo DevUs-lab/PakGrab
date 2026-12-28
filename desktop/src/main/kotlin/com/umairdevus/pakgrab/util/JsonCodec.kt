@@ -41,6 +41,7 @@ object JsonCodec {
         put("concurrentDownloads", settings.concurrentDownloads)
         put("clipboardDetection", settings.clipboardDetection)
         put("autoUpdateYtDlp", settings.autoUpdateYtDlp)
+        put("notificationsEnabled", settings.notificationsEnabled)
         put("ytDlpPath", settings.ytDlpPath)
     }.toString()
 
@@ -57,6 +58,8 @@ object JsonCodec {
                 clipboardDetection = obj.bool("clipboardDetection")
                     ?: defaults.clipboardDetection,
                 autoUpdateYtDlp = obj.bool("autoUpdateYtDlp") ?: defaults.autoUpdateYtDlp,
+                notificationsEnabled = obj.bool("notificationsEnabled")
+                    ?: defaults.notificationsEnabled,
                 ytDlpPath = obj.str("ytDlpPath") ?: defaults.ytDlpPath,
             )
         }.getOrDefault(defaults)

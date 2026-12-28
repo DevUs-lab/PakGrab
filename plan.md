@@ -218,6 +218,12 @@ cut into the stem as negative space. Flat, no text, original.
     auto-retry), NetworkWatcher and unit tests.
   - Job 3.4 done: Native Messaging framing (`--native-host`), token-protected
     loopback bridge to the running app, URL validation and tests.
+  - Job 3.5 done: Compose Desktop UI wired via AppRuntime — downloads queue
+    with paste/clipboard detection/drag-and-drop, MP4/MP3 mode, progress,
+    speed/ETA, pause/resume/retry/cancel, copy log; history with 300 ms
+    debounced search and open folder; settings (folder chooser, theme,
+    concurrency, clipboard/auto-update/notifications toggles, tool status,
+    yt-dlp update); about screen; tray notifications and unit tests.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
 
