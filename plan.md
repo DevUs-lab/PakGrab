@@ -207,6 +207,9 @@ cut into the stem as negative space. Flat, no text, original.
     is attached in this environment.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
+  - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename
+    validation, error messages, JSON stores for history/settings, redacted
+    JSON-lines logger and unit tests.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
 
