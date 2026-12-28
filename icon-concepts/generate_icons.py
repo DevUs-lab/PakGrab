@@ -230,6 +230,9 @@ with open(os.path.join(WEBSITE_ASSETS, "favicon.ico"), "wb") as f:
     f.write(favicon_bytes)
 
 render(512).save(os.path.join(WEBSITE_ASSETS, "icon512.png"))
-print("  Website: favicon.ico (16/32/48px), icon512.png")
+render(128).save(os.path.join(WEBSITE_ASSETS, "icon128.png"))
+render(512).save(os.path.join(WEBSITE_ASSETS, "icon512.webp"), format="WEBP", quality=90, method=6)
+render(128).save(os.path.join(WEBSITE_ASSETS, "icon128.webp"), format="WEBP", quality=90, method=6)
+print("  Website: favicon.ico (16/32/48px), icon512.png, WebP icons")
 
 print("\nAll icons generated successfully.")

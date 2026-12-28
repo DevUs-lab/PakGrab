@@ -241,6 +241,9 @@ cut into the stem as negative space. Flat, no text, original.
     tool lookup path and ignore rules. Unit tests pass; `createDistributable`
     reached dependency resolution but the Gradle probe artifact could not be
     downloaded because of a network/TLS failure in this environment.
+  - Job 5.2 done: finished responsive website with WebP images, lazy loading,
+    real GitHub release links, extension/native-host steps, honest limits,
+    developer details, JSON-LD and Apache Brotli/gzip config.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.
