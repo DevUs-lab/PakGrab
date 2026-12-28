@@ -73,6 +73,7 @@ class ToolLocator(
             }
             System.getProperty("pakgrab.tools.dir")?.let { dirs += File(it) }
             val cwd = File(System.getProperty("user.dir") ?: ".")
+            dirs += File(cwd, "resources/common/tools")
             dirs += File(cwd, "resources/tools")
             dirs += File(cwd, "tools")
             runCatching {

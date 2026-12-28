@@ -235,6 +235,12 @@ cut into the stem as negative space. Flat, no text, original.
   - Note: live browser + installed desktop/native-host manual test still
     needed on a real desktop; automated JS tests and packaging checks pass.
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
+  - Job 5.1 done: desktop version 0.1.0, MSI/DEB/AppImage packaging with app
+    icons and metadata, Compose `resources/common/tools` layout, Windows/Linux
+    tool fetch scripts (yt-dlp/FFmpeg/Deno with checksum verification), local
+    tool lookup path and ignore rules. Unit tests pass; `createDistributable`
+    reached dependency resolution but the Gradle probe artifact could not be
+    downloaded because of a network/TLS failure in this environment.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.

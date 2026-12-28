@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "com.umairdevus.pakgrab"
-version = "1.0.0"
+version = "0.1.0"
 
 repositories {
     google()
@@ -29,17 +29,22 @@ compose.desktop {
     application {
         mainClass = "com.umairdevus.pakgrab.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.AppImage)
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb, TargetFormat.AppImage)
             packageName = "PakGrab"
-            packageVersion = "1.0.0"
+            packageVersion = "0.1.0"
+            description = "Fast, private video downloader"
+            vendor = "Umair Saeed"
+            copyright = "PakGrab by Umair Saeed. GPL-3.0 licensed."
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             linux {
                 shortcut = true
                 menuGroup = "Multimedia"
+                iconFile.set(project.file("../assets/icons/pakgrab_512.png"))
             }
             windows {
                 menu = true
                 shortcut = true
+                iconFile.set(project.file("../assets/icons/pakgrab.ico"))
                 upgradeUuid = "a8f0b656-3f16-4dda-8d6e-9a6f5c7c2b1e"
             }
         }
