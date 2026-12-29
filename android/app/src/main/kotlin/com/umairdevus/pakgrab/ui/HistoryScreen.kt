@@ -55,6 +55,7 @@ import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.umairdevus.pakgrab.data.engine.DownloadOutput
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import java.io.File
 /**
@@ -439,7 +440,7 @@ private fun openDownloadedFile(context: android.content.Context, record: Downloa
         file,
     )
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "video/*")
+        setDataAndType(uri, DownloadOutput.mimeTypeFor(file.name))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, "Open with"))

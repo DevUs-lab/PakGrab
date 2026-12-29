@@ -48,12 +48,24 @@ object ShareIntentHandler {
     ): ShareResult {
         if (sharedText.isNullOrBlank()) return ShareResult.NullUrl
 
-        val trimmed = sharedText.trim()
-        if (!UrlValidator.isValid(trimmed)) return ShareResult.NotAUrl
+        val url = extractUrl(sharedText) ?: return ShareResult.NotAUrl
+        if (!UrlValidator.isValid(url)) return ShareResult.NotAUrl
 
-        val status = activeStatus(trimmed)
+        val status = activeStatus(url)
         if (status != null) return ShareResult.AlreadyDownloading(status)
 
-        return ShareResult.Valid(trimmed)
+        return ShareResult.Valid(url)
+    }
+
+    private val URL_PATTERN = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Extracts the first http/https URL from shared text. Many apps share a
+     * title plus a link (e.g. "Title https://..."), so surrounding text and
+     * trailing punctuation are stripped.
+     */
+    private fun extractUrl(sharedText: String): String? {
+        val match = URL_PATTERN.find(sharedText.trim())?.value ?: return null
+        return match.trimEnd('.', ',', ')', ']', '}', '"', '\'')
     }
 }

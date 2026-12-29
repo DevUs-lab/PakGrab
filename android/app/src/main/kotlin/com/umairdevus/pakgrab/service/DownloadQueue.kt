@@ -17,12 +17,14 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.umairdevus.pakgrab.data.engine.DownloadEngine
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.repository.DownloadRepository
 import com.umairdevus.pakgrab.data.settings.SettingsRepository
 import com.umairdevus.pakgrab.worker.DownloadWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +56,7 @@ class DownloadQueue @Inject constructor(
     private val repository: DownloadRepository,
     private val settingsRepository: SettingsRepository,
     private val notificationHelper: NotificationHelper,
+    private val downloadEngine: DownloadEngine,
 ) {
 
     companion object {
@@ -113,10 +116,23 @@ class DownloadQueue @Inject constructor(
         }
     }
 
+    /**
+     * Inserts a new [record] and enqueues it using the queue's
+     * application-lifetime scope. Safe to call from a ViewModel whose Activity
+     * is about to finish (e.g. the share bottom sheet).
+     */
+    fun enqueueNew(record: DownloadRecord) {
+        scope.launch {
+            repository.insert(record)
+            enqueue(record)
+        }
+    }
+
     /** Pause the download identified by [downloadId]. */
     fun pause(downloadId: String) {
         scope.launch {
             repository.updateStatus(downloadId, DownloadStatus.PAUSED)
+            runCatching { downloadEngine.pause(downloadId) }
             workManager.cancelUniqueWork(downloadId)
             _activeDownloads.value = _activeDownloads.value - downloadId
             promotePending()
@@ -152,6 +168,7 @@ class DownloadQueue @Inject constructor(
     fun cancel(downloadId: String) {
         scope.launch {
             repository.updateStatus(downloadId, DownloadStatus.CANCELLED)
+            runCatching { downloadEngine.pause(downloadId) }
             workManager.cancelUniqueWork(downloadId)
             _activeDownloads.value = _activeDownloads.value - downloadId
             pending.removeAll { it.id == downloadId }
@@ -167,8 +184,10 @@ class DownloadQueue @Inject constructor(
     // -------------------------------------------------------------------------
 
     private fun startWorker(record: DownloadRecord, resume: Boolean) {
-        val outputDir = record.filePath.substringBeforeLast("/")
-            .ifBlank { context.getExternalFilesDir(null)?.absolutePath ?: context.filesDir.absolutePath }
+        val baseDir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+            ?: File(context.filesDir, "downloads")
+        if (!baseDir.exists()) baseDir.mkdirs()
+        val outputDir = baseDir.absolutePath
 
         val inputData = Data.Builder()
             .putString(DownloadWorker.KEY_DOWNLOAD_ID, record.id)
@@ -219,7 +238,12 @@ class DownloadQueue @Inject constructor(
         _activeDownloads.value = _activeDownloads.value - record.id
         when (info.state) {
             WorkInfo.State.SUCCEEDED -> {
-                notificationHelper.notifyCompleted(record.id, record.title)
+                // A worker can also finish as SUCCEEDED when it observed a
+                // pause/cancel before running; only notify completion when the
+                // record actually reached COMPLETED.
+                if (repository.getById(record.id)?.status == DownloadStatus.COMPLETED) {
+                    notificationHelper.notifyCompleted(record.id, record.title)
+                }
             }
             WorkInfo.State.FAILED -> {
                 val error = info.outputData.getString(DownloadWorker.KEY_OUT_ERROR) ?: "Unknown error"
@@ -260,14 +284,13 @@ class DownloadQueue @Inject constructor(
             putExtra(DownloadService.EXTRA_PROGRESS, 0)
             putExtra(DownloadService.EXTRA_INDETERMINATE, true)
         }
-        ContextCompat.startForegroundService(context, intent)
+        runCatching { ContextCompat.startForegroundService(context, intent) }
+            .onFailure { Log.w(TAG, "Could not start foreground service", it) }
     }
 
     private fun stopService() {
-        val intent = Intent(context, DownloadService::class.java).apply {
-            action = DownloadService.ACTION_STOP
-        }
-        context.startService(intent)
+        runCatching { context.stopService(Intent(context, DownloadService::class.java)) }
+            .onFailure { Log.w(TAG, "Could not stop foreground service", it) }
     }
 
     // -------------------------------------------------------------------------

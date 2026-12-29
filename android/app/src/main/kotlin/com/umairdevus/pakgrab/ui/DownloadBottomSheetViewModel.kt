@@ -1,17 +1,20 @@
 package com.umairdevus.pakgrab.ui
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.umairdevus.pakgrab.data.engine.DownloadFormat
 import com.umairdevus.pakgrab.data.engine.VideoFormat
 import com.umairdevus.pakgrab.data.engine.VideoInfo
 import com.umairdevus.pakgrab.data.engine.VideoInfoFetcher
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
-import com.umairdevus.pakgrab.data.repository.DownloadRepository
 import com.umairdevus.pakgrab.data.settings.SettingsRepository
 import com.umairdevus.pakgrab.service.DownloadQueue
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,8 +64,8 @@ fun friendlyErrorMessage(rawMessage: String): String {
 
 @HiltViewModel
 class DownloadBottomSheetViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val videoInfoFetcher: VideoInfoFetcher,
-    private val downloadRepository: DownloadRepository,
     private val settingsRepository: SettingsRepository,
     private val downloadQueue: DownloadQueue,
 ) : ViewModel() {
@@ -103,9 +106,8 @@ class DownloadBottomSheetViewModel @Inject constructor(
     fun setMp4(isMp4: Boolean) {
         _uiState.update { state ->
             if (state !is SheetUiState.Loaded) return@update state
-            val formats = if (isMp4) state.videoFormats else emptyList()
-            val selected = if (isMp4) formats.firstOrNull() else null
-            state.copy(isMp4 = isMp4, videoFormats = formats, selectedFormat = selected)
+            val selected = if (isMp4) state.videoFormats.firstOrNull() else null
+            state.copy(isMp4 = isMp4, selectedFormat = selected)
         }
     }
 
@@ -115,6 +117,12 @@ class DownloadBottomSheetViewModel @Inject constructor(
             (state as? SheetUiState.Loaded)?.copy(downloadFolderUri = uri) ?: state
         }
         viewModelScope.launch {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
             settingsRepository.setDownloadFolder(uri.toString())
         }
     }
@@ -126,13 +134,18 @@ class DownloadBottomSheetViewModel @Inject constructor(
      */
     fun startDownload(): Boolean {
         val state = _uiState.value as? SheetUiState.Loaded ?: return false
-        val format = state.selectedFormat ?: return false
+        val format = if (state.isMp4) {
+            val selected = state.selectedFormat ?: return false
+            DownloadFormat.videoSelector(selected.formatId, selected.hasAudio)
+        } else {
+            DownloadFormat.MP3
+        }
         val record = DownloadRecord(
             id = UUID.randomUUID().toString(),
             url = currentUrl,
             title = state.info.title,
             thumbnailUrl = state.info.thumbnailUrl,
-            format = format.formatId,
+            format = format,
             filePath = "",
             status = DownloadStatus.QUEUED,
             progressPercent = 0,
@@ -142,10 +155,10 @@ class DownloadBottomSheetViewModel @Inject constructor(
             completedAt = null,
             errorMessage = null,
         )
-        viewModelScope.launch {
-            downloadRepository.insert(record)
-            downloadQueue.enqueue(record)
-        }
+        // Use the queue's application-lifetime scope: ShareActivity finishes
+        // immediately after onDismiss(), which cancels viewModelScope before a
+        // coroutine launched here would finish persisting/enqueuing the record.
+        downloadQueue.enqueueNew(record)
         return true
     }
 
@@ -155,9 +168,23 @@ class DownloadBottomSheetViewModel @Inject constructor(
 
     private suspend fun handleSuccess(info: VideoInfo) {
         // Sort video formats: highest resolution first (parse height from "NxM" or "Mp").
+        // If the site report has no video formats, offer a "best" fallback so
+        // the Download button is not permanently disabled.
         val sorted = info.formats
             .filter { it.hasVideo }
             .sortedByDescending { resolutionHeight(it.resolution) }
+            .ifEmpty {
+                listOf(
+                    VideoFormat(
+                        formatId = "best",
+                        extension = "mp4",
+                        resolution = "Best available",
+                        filesize = null,
+                        hasAudio = true,
+                        hasVideo = true,
+                    )
+                )
+            }
 
         // Restore previously chosen folder from settings.
         val folderStr = settingsRepository.downloadFolder.first()

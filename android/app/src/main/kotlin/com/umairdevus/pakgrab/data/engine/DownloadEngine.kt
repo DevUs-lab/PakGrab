@@ -30,10 +30,8 @@ class DownloadEngine @Inject constructor() {
         private const val TAG = "DownloadEngine"
         private const val CONCURRENT_FRAGMENTS = 4
         private const val SOCKET_TIMEOUT_SECS = 30
-        private const val STALL_TIMEOUT_SECS = 60
         private const val RETRIES = 10
         private const val RETRY_SLEEP_SECS = 5
-        private const val OUTPUT_TEMPLATE = "%(title)s.%(ext)s"
     }
 
     /**
@@ -94,18 +92,27 @@ class DownloadEngine @Inject constructor() {
     // -------------------------------------------------------------------------
 
     private fun buildRequest(request: DownloadRequest, resume: Boolean): YoutubeDLRequest {
-        val sanitizedTemplate = FilenameSanitizer.sanitize(OUTPUT_TEMPLATE)
+        // Deterministic filename per download id: the worker can reliably find
+        // and rename the finished file (title-based names may be rewritten by
+        // yt-dlp, carry odd characters, or collide).
+        val sanitizedTemplate = FilenameSanitizer.sanitize("${request.downloadId}.%(ext)s")
         val outputPath = "${request.outputDir}/$sanitizedTemplate"
 
         return YoutubeDLRequest(request.url).apply {
-            addOption("-f", request.formatId)
+            if (DownloadFormat.isAudioOnly(request.formatId)) {
+                addOption("-f", "bestaudio/best")
+                addOption("--extract-audio")
+                addOption("--audio-format", "mp3")
+                addOption("--audio-quality", "0")
+            } else {
+                addOption("-f", request.formatId)
+                addOption("--merge-output-format", "mp4")
+            }
             addOption("-o", outputPath)
             addOption("--concurrent-fragments", CONCURRENT_FRAGMENTS)
             addOption("--socket-timeout", SOCKET_TIMEOUT_SECS)
             addOption("--retries", RETRIES)
             addOption("--retry-sleep", RETRY_SLEEP_SECS)
-            // Stall timeout: abort a fragment that stops transferring data
-            addOption("--external-downloader-args", "ffmpeg_i:-timeout ${STALL_TIMEOUT_SECS}000000")
             addOption("--no-part")          // write directly; easier to resume
             if (resume) {
                 addOption("--continue")

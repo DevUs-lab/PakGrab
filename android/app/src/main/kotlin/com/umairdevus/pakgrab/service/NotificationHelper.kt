@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.umairdevus.pakgrab.MainActivity
 import com.umairdevus.pakgrab.R
@@ -44,6 +45,7 @@ class NotificationHelper @Inject constructor(
     }
 
     fun createChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channels = listOf(
             NotificationChannel(
                 CHANNEL_DOWNLOADS,

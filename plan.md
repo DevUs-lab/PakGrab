@@ -205,6 +205,22 @@ cut into the stem as negative space. Flat, no text, original.
     rows per test class. Unit tests, androidTest compile/package and
     assembleDebug pass; device run still pending because no emulator/device
     is attached in this environment.
+  - Device bug fixes (2026-12-29): initialize YoutubeDL and FFmpeg in
+    PakGrabApplication.onCreate (fixes "instance not initialized"); make the
+    download engine pair video-only formats with bestaudio, support MP3
+    extraction, deterministic per-download output naming, rename + export
+    finished files to the chosen SAF folder or public Downloads/PakGrab,
+    mark completion with the real file path, persist SAF folder permission,
+    open files via FileProvider with the right MIME type, resume PAUSED
+    workers instead of aborting them, enqueue from the share sheet on the
+    queue's application scope so finish() cannot cancel it, keep video
+    formats when toggling MP3→MP4, accept & and # in URLs, and extract URLs
+    from shared title text. Fixed ShareFlowTest to launch ShareActivity with
+    an explicit intent and made DatabaseTest search ordering deterministic.
+    Unit tests, androidTest compile, assembleDebug and lintDebug pass; fixed
+    pre-existing lint errors (API-26 channel guard, theme flow in composition,
+    Scaffold inner padding). Connected-test rerun pending because the owner's
+    phone is not attached.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename
@@ -235,8 +251,12 @@ cut into the stem as negative space. Flat, no text, original.
   - Note: live browser + installed desktop/native-host manual test still
     needed on a real desktop; automated JS tests and packaging checks pass.
 - Android device smoke (2026-12-28): debug APK v0.1.0 (arm64-v8a) installed and
-  launched on owner's Infinix X6837 (Android 13); no startup crash. Functional
-  device tests and the connectedDebugAndroidTest suite are still pending.
+  launched on owner's Infinix X6837 (Android 13); no startup crash.
+  connectedDebugAndroidTest first run: 9/20 passed; failures were the
+  initialization bug, 10 ShareFlowTest implicit-intent launches, and 1
+  nondeterministic DB ordering assertion — all fixed in source/tests; rerun
+  pending once the phone is reconnected. Rebuild and reinstall the debug APK
+  before functional testing.
 - [ ] Phase 5: UI polish, installers (APK, EXE/MSI, DEB/AppImage), GitHub Actions
   - Job 5.1 done: desktop version 0.1.0, MSI/DEB/AppImage packaging with app
     icons and metadata, Compose `resources/common/tools` layout, Windows/Linux

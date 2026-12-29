@@ -18,6 +18,17 @@ interface DownloadRecordDao {
     @Query("UPDATE download_records SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: String, status: DownloadStatus)
 
+    @Query("UPDATE download_records SET status = :status, errorMessage = :errorMessage WHERE id = :id")
+    suspend fun updateStatusWithError(id: String, status: DownloadStatus, errorMessage: String?)
+
+    @Query(
+        "UPDATE download_records " +
+        "SET status = :status, filePath = :filePath, completedAt = :completedAt, " +
+        "    progressPercent = 100, speedBytesPerSec = 0, etaSeconds = NULL, errorMessage = NULL " +
+        "WHERE id = :id"
+    )
+    suspend fun markCompleted(id: String, status: DownloadStatus, filePath: String, completedAt: Long)
+
     @Query(
         "UPDATE download_records " +
         "SET progressPercent = :progressPercent, " +

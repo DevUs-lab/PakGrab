@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import com.umairdevus.pakgrab.ShareIntentHandler.ShareResult
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.repository.DownloadRepository
@@ -67,9 +68,10 @@ class ShareActivity : ComponentActivity() {
                     // bottom sheet matches the theme chosen in Settings. The
                     // nullable emission gates content on the persisted choice,
                     // avoiding a first frame in the system scheme.
-                    val appTheme by settingsRepository.theme
-                        .map { it as Theme? }
-                        .collectAsState(initial = null)
+                    val themeFlow = remember {
+                        settingsRepository.theme.map { it as Theme? }
+                    }
+                    val appTheme by themeFlow.collectAsState(initial = null)
                     appTheme?.let { theme ->
                         PakGrabTheme(appTheme = theme) {
                             DownloadBottomSheet(

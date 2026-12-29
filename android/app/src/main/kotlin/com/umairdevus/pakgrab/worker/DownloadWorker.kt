@@ -7,12 +7,17 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.umairdevus.pakgrab.data.engine.DownloadEngine
+import com.umairdevus.pakgrab.data.engine.DownloadExporter
+import com.umairdevus.pakgrab.data.engine.DownloadFormat
+import com.umairdevus.pakgrab.data.engine.DownloadOutput
 import com.umairdevus.pakgrab.data.engine.DownloadRequest
+import com.umairdevus.pakgrab.data.engine.FilenameSanitizer
 import com.umairdevus.pakgrab.data.log.DownloadLogger
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.repository.DownloadRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -39,6 +44,7 @@ class DownloadWorker @AssistedInject constructor(
     private val engine: DownloadEngine,
     private val repository: DownloadRepository,
     private val logger: DownloadLogger,
+    private val exporter: DownloadExporter,
 ) : CoroutineWorker(appContext, params) {
 
     companion object {
@@ -69,7 +75,10 @@ class DownloadWorker @AssistedInject constructor(
         val record = repository.getById(downloadId)
         if (record != null) {
             when (record.status) {
-                DownloadStatus.PAUSED -> {
+                // A fresh start must respect a pause requested before the
+                // worker began.  A resume run (KEY_RESUME=true) is expected to
+                // begin from PAUSED and transitions to DOWNLOADING below.
+                DownloadStatus.PAUSED -> if (!resume) {
                     Log.d(TAG, "[$downloadId] still PAUSED — aborting worker run")
                     return Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
                 }
@@ -82,7 +91,7 @@ class DownloadWorker @AssistedInject constructor(
             }
         }
 
-        repository.updateStatus(downloadId, DownloadStatus.DOWNLOADING)
+        repository.updateStatusWithError(downloadId, DownloadStatus.DOWNLOADING, null)
         logger.log(downloadId, if (resume) "RESUMED" else "STARTED", url)
 
         return try {
@@ -115,9 +124,19 @@ class DownloadWorker @AssistedInject constructor(
                 engine.start(request, onProgress)
             }
 
-            repository.updateStatus(downloadId, DownloadStatus.COMPLETED)
-            repository.updateProgress(downloadId, 100, 0L, null)
-            logger.log(downloadId, "COMPLETED", url)
+            val title = record?.title.orEmpty().ifBlank { "video" }
+            val produced = finalizeOutput(outputDir, downloadId, title, formatId)
+            val filePath = produced?.absolutePath ?: ""
+            if (produced != null) {
+                val published = exporter.publish(produced, DownloadOutput.mimeTypeFor(produced.name))
+                if (published != null) {
+                    logger.log(downloadId, "SAVED", url, published)
+                } else {
+                    logger.log(downloadId, "SAVED_PRIVATE", url, filePath)
+                }
+            }
+            repository.markCompleted(downloadId, filePath, System.currentTimeMillis())
+            logger.log(downloadId, "COMPLETED", url, filePath.takeIf { it.isNotBlank() })
 
             Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
         } catch (ex: Exception) {
@@ -134,14 +153,47 @@ class DownloadWorker @AssistedInject constructor(
                     Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
                 }
                 else -> {
-                    repository.updateStatus(downloadId, DownloadStatus.FAILED)
-                    logger.log(downloadId, "FAILED", url, ex.message)
+                    val message = ex.message ?: "Unknown error"
+                    repository.updateStatusWithError(downloadId, DownloadStatus.FAILED, message)
+                    logger.log(downloadId, "FAILED", url, message)
                     Result.failure(workDataOf(
                         KEY_OUT_DOWNLOAD_ID to downloadId,
-                        KEY_OUT_ERROR to (ex.message ?: "Unknown error"),
+                        KEY_OUT_ERROR to message,
                     ))
                 }
             }
         }
+    }
+
+    /**
+     * Finds the file yt-dlp produced for [downloadId] in [outputDir], renames it
+     * to a sanitized version of [title] and returns the resulting file.
+     */
+    private fun finalizeOutput(
+        outputDir: String,
+        downloadId: String,
+        title: String,
+        formatId: String,
+    ): File? {
+        val dir = File(outputDir)
+        val produced = dir.listFiles()
+            ?.filter { file ->
+                file.isFile &&
+                    file.name.startsWith("$downloadId.") &&
+                    !file.name.endsWith(".part") &&
+                    !file.name.endsWith(".ytdl") &&
+                    !Regex("""\.f\d+\.""").containsMatchIn(file.name)
+            }
+            ?.maxByOrNull { it.lastModified() }
+        if (produced == null) {
+            Log.w(TAG, "No output file found for $downloadId in $outputDir")
+            return null
+        }
+        val extension = produced.extension.ifBlank {
+            if (DownloadFormat.isAudioOnly(formatId)) "mp3" else "mp4"
+        }
+        val base = FilenameSanitizer.sanitize(title).take(120)
+        val destination = DownloadOutput.uniqueFile(dir, base, extension)
+        return if (produced.renameTo(destination)) destination else produced
     }
 }

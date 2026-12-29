@@ -8,15 +8,18 @@ import java.net.URI
  * Rules (all must pass):
  * 1. Scheme must be http or https.
  * 2. Host must be non-empty.
- * 3. URL must not contain shell metacharacters: | & ; ` $ ( ) < > ! # \n \r
+ * 3. URL must not contain shell expansion/control characters:
+ *    | ; ` $ ( ) < > ! \n \r
  *
- * None of these rules are bypassed; this class is the single gating point.
+ * Query separators (`&`) and fragments (`#`) are valid URL syntax and are
+ * accepted. URLs are passed as separate process arguments, never through a
+ * shell, so these characters are not interpreted.
  */
 object UrlValidator {
 
-    // Characters that are dangerous in a shell context.
-    // We reject them even though we never shell-expand URLs — defence in depth.
-    private val SHELL_METACHARACTERS = Regex("""[|&;`$()<>!\r\n]""")
+    // Defence in depth: characters that are dangerous in a shell context or
+    // inject line breaks. URLs never reach a shell, but reject them anyway.
+    private val SHELL_METACHARACTERS = Regex("""[|;`$()<>!\r\n]""")
 
     /**
      * Returns `true` if [url] is a safe, well-formed http/https URL.

@@ -57,7 +57,13 @@ class ShareFlowTest {
      */
     @get:Rule(order = 1)
     val sheetActivityScenarioRule: ActivityScenarioRule<ShareActivity> =
-        ActivityScenarioRule(shareIntent(SHEET_URL))
+        ActivityScenarioRule(
+            Intent(ApplicationProvider.getApplicationContext(), ShareActivity::class.java).apply {
+                action = Intent.ACTION_SEND
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, SHEET_URL)
+            }
+        )
 
     @get:Rule(order = 2)
     val sheetComposeRule = createEmptyComposeRule()

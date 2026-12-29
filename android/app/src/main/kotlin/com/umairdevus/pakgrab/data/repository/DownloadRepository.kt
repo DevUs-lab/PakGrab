@@ -21,6 +21,12 @@ class DownloadRepository @Inject constructor(
     suspend fun updateStatus(id: String, status: DownloadStatus) =
         dao.updateStatus(id, status)
 
+    suspend fun updateStatusWithError(id: String, status: DownloadStatus, errorMessage: String?) =
+        dao.updateStatusWithError(id, status, errorMessage)
+
+    suspend fun markCompleted(id: String, filePath: String, completedAt: Long) =
+        dao.markCompleted(id, DownloadStatus.COMPLETED, filePath, completedAt)
+
     suspend fun updateProgress(
         id: String,
         progressPercent: Int,

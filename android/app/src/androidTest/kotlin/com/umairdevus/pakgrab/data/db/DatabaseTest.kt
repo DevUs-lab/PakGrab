@@ -90,24 +90,28 @@ class DatabaseTest {
             id = "db-search-cat",
             url = "https://example.com/videos/cat",
             title = "Alpha feline recording",
+            createdAt = 1_700_000_000_001L,
         ))
         repository.insert(TestRecords.record(
             id = "db-search-dog",
             url = "https://example.com/videos/dog",
             title = "Beta canine recording",
+            createdAt = 1_700_000_000_002L,
         ))
         repository.insert(TestRecords.record(
             id = "db-search-bird",
             url = "https://example.com/videos/bird",
             title = "Gamma avian recording",
+            createdAt = 1_700_000_000_003L,
         ))
 
         val feline = repository.search("feline").first()
         assertEquals(listOf("db-search-cat"), feline.map { it.id })
 
+        // search() orders by createdAt DESC, so newest insert comes first.
         val recordings = repository.search("recording").first()
         assertEquals(
-            listOf("db-search-bird", "db-search-cat", "db-search-dog"),
+            listOf("db-search-bird", "db-search-dog", "db-search-cat"),
             recordings.map { it.id }
         )
     }

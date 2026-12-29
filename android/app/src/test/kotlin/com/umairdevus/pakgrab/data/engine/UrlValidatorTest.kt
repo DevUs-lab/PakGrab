@@ -37,9 +37,18 @@ class UrlValidatorTest {
     }
 
     @Test
-    fun `url with ampersand metacharacter is rejected`() {
-        // &-separated query params are fine in HTTP but bare & in this test
-        // is a shell metacharacter — verify the check catches it even inside a URL
+    fun `url with ampersand query separator passes`() {
+        assertTrue(UrlValidator.isValid("https://example.com/watch?v=abc&list=PL123"))
+    }
+
+    @Test
+    fun `url with fragment hash passes`() {
+        assertTrue(UrlValidator.isValid("https://example.com/watch?v=abc#t=30"))
+    }
+
+    @Test
+    fun `url with ampersand and shell expansion is rejected`() {
+        // Query & is allowed, but $ is still a shell expansion character.
         assertFalse(UrlValidator.isValid("https://example.com/v?id=1&evil=1\$HOME"))
     }
 

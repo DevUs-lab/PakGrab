@@ -109,6 +109,19 @@ class ShareIntentHandlerTest {
     }
 
     @Test
+    fun `valid url is extracted from shared title text`() {
+        val result = ShareIntentHandler.handle("Great video https://youtu.be/abc123?t=10.")
+        assertEquals(ShareResult.Valid("https://youtu.be/abc123?t=10"), result)
+    }
+
+    @Test
+    fun `valid url with query and fragment is kept intact`() {
+        val url = "https://www.youtube.com/watch?v=abc&list=PL1#t=5"
+        val result = ShareIntentHandler.handle(url)
+        assertEquals(ShareResult.Valid(url), result)
+    }
+
+    @Test
     fun `completed url is treated as new download`() {
         // COMPLETED is not an active status; the activeStatus callback returns null
         // to indicate no active download, so the handler opens the bottom sheet.

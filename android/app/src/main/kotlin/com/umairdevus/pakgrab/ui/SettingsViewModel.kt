@@ -1,6 +1,7 @@
 package com.umairdevus.pakgrab.ui
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,6 +78,12 @@ class SettingsViewModel @Inject constructor(
 
     fun setDownloadFolder(uri: Uri) {
         viewModelScope.launch {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
             settingsRepository.setDownloadFolder(uri.toString())
         }
     }
