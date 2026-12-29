@@ -279,8 +279,14 @@ cut into the stem as negative space. Flat, no text, original.
     PowerShell format; tool sanity checks broke when piped into `head`/
     `Select-Object -First 1`). Verified Android CI, Desktop CI (Linux DEB +
     AppImage, Windows MSI) and extension jobs pass on main; the v0.1.0 tag was
-    moved to the fixed commit to rebuild the draft pre-release. Draft release
-    artifacts and owner testing still pending; publish only after approval.
+    moved to the fixed commit `b3c75fa` to rebuild. Release workflow run
+    `52508916800` succeeded and created the draft pre-release `v0.1.0` with
+    Windows MSI, Linux DEB + AppImage, Chrome/Firefox extension ZIPs and
+    `SHA256SUMS.txt`. The signed Android APK was skipped because the release
+    keystore secrets are not configured yet (`KEYSTORE_BASE64`, `KEY_ALIAS`,
+    `KEY_PASSWORD`, `STORE_PASSWORD`); never publish debug-signed APKs. Draft
+    release and owner real-device testing/approval still pending; publish only
+    after approval.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.
