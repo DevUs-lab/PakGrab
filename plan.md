@@ -282,11 +282,13 @@ cut into the stem as negative space. Flat, no text, original.
     moved to the fixed commit `b3c75fa` to rebuild. Release workflow run
     `52508916800` succeeded and created the draft pre-release `v0.1.0` with
     Windows MSI, Linux DEB + AppImage, Chrome/Firefox extension ZIPs and
-    `SHA256SUMS.txt`. The signed Android APK was skipped because the release
-    keystore secrets are not configured yet (`KEYSTORE_BASE64`, `KEY_ALIAS`,
-    `KEY_PASSWORD`, `STORE_PASSWORD`); never publish debug-signed APKs. Draft
-    release and owner real-device testing/approval still pending; publish only
-    after approval.
+    `SHA256SUMS.txt`. More recently, the owner added the four release signing
+    secrets (`KEYSTORE_BASE64`, `KEY_ALIAS`, `KEY_PASSWORD`, `STORE_PASSWORD`)
+    and release workflow run `52517060457` (tag `v0.1.0` on `4e3b92a`, which
+    also lets an existing draft be refreshed)` succeeded across all jobs: the
+    Android job built and uploaded the signed release APK, and the draft
+    pre-release was recreated/refreshed with it. Owner real-device testing and
+    approval still pending; publish only after approval.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.
