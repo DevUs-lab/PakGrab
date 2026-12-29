@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,12 +50,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.FrameWindowScope
+import com.umairdevus.pakgrab.auth.YoutubeAuthService
+import com.umairdevus.pakgrab.model.BrowserKind
 import com.umairdevus.pakgrab.model.DownloadMode
 import com.umairdevus.pakgrab.model.DownloadRecord
 import com.umairdevus.pakgrab.model.DownloadStatus
 import com.umairdevus.pakgrab.model.ThemeMode
+import com.umairdevus.pakgrab.model.YoutubeAuthMode
 import com.umairdevus.pakgrab.runtime.AppRuntime
 import com.umairdevus.pakgrab.util.ErrorMessages
+import com.umairdevus.pakgrab.util.SecretRedactor
 import com.umairdevus.pakgrab.util.UrlValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -67,6 +73,7 @@ import java.awt.dnd.DnDConstants
 import java.awt.datatransfer.DataFlavor
 import java.io.File
 import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 
 enum class Section(val title: String) {
     DOWNLOADS("Downloads"),
@@ -387,6 +394,8 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun DownloadCard(record: DownloadRecord, runtime: AppRuntime) {
     var copied by remember(record.id) { mutableStateOf(false) }
+    val authConfigured = runtime.hasActiveYoutubeAuth()
+    val safeError = SecretRedactor.redact(record.errorMessage.orEmpty())
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -442,14 +451,14 @@ private fun DownloadCard(record: DownloadRecord, runtime: AppRuntime) {
             if (record.status == DownloadStatus.FAILED) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = ErrorMessages.friendly(record.errorMessage.orEmpty()),
+                    text = ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                if (!record.errorMessage.isNullOrBlank()) {
+                if (safeError.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = record.errorMessage,
+                        text = safeError,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 3,
@@ -473,9 +482,9 @@ private fun DownloadCard(record: DownloadRecord, runtime: AppRuntime) {
                         Button(onClick = { runtime.controller.retry(record.id) }) { Text("Retry") }
                         OutlinedButton(onClick = {
                             val log = buildString {
-                                appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty()))
+                                appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured))
                                 appendLine("Link: ${UrlValidator.redactUrl(record.url)}")
-                                appendLine("Error: ${record.errorMessage.orEmpty()}")
+                                appendLine("Error: $safeError")
                                 append(runtime.logger.readFor(record.id).joinToString("\n"))
                             }
                             Format.copyToClipboard(log)
@@ -544,6 +553,8 @@ private fun HistoryScreen(runtime: AppRuntime, allRecords: List<DownloadRecord>)
 
 @Composable
 private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
+    val authConfigured = runtime.hasActiveYoutubeAuth()
+    val safeError = SecretRedactor.redact(record.errorMessage.orEmpty())
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -590,7 +601,7 @@ private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
             if (record.status == DownloadStatus.FAILED) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = ErrorMessages.friendly(record.errorMessage.orEmpty()),
+                    text = ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -613,9 +624,9 @@ private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
                 }
                 TextButton(onClick = {
                     val log = buildString {
-                        appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty()))
+                        appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured))
                         appendLine("Link: ${UrlValidator.redactUrl(record.url)}")
-                        appendLine("Error: ${record.errorMessage.orEmpty()}")
+                        appendLine("Error: $safeError")
                         append(runtime.logger.readFor(record.id).joinToString("\n"))
                     }
                     Format.copyToClipboard(log)
@@ -631,6 +642,13 @@ private fun SettingsScreen(runtime: AppRuntime, settings: com.umairdevus.pakgrab
     val scope = rememberCoroutineScope()
     var updateBusy by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
+    var authBusy by remember { mutableStateOf(false) }
+    var authMessage by remember { mutableStateOf<String?>(null) }
+    var authIsError by remember { mutableStateOf(false) }
+    var selectedBrowser by remember { mutableStateOf(settings.youtubeAuth.browser) }
+    var selectedProfile by remember { mutableStateOf(settings.youtubeAuth.browserProfile) }
+    var profileMenuOpen by remember { mutableStateOf(false) }
+    val profiles = remember(selectedBrowser) { YoutubeAuthService.discoverProfiles(selectedBrowser) }
     val ytDlp = runtime.toolLocator.findYtDlp(settings.ytDlpPath)
     val ffmpeg = runtime.toolLocator.find(com.umairdevus.pakgrab.engine.Tool.FFMPEG)
     val deno = runtime.toolLocator.find(com.umairdevus.pakgrab.engine.Tool.DENO)
@@ -703,6 +721,134 @@ private fun SettingsScreen(runtime: AppRuntime, settings: com.umairdevus.pakgrab
                 description = "Show a desktop notification when a download finishes or fails.",
                 checked = settings.notificationsEnabled,
                 onCheckedChange = { value -> runtime.settingsStore.update { it.copy(notificationsEnabled = value) } },
+            )
+        }
+
+        SettingsCard("YouTube Authentication") {
+            Text(
+                text = "Status: ${YoutubeAuthService.statusLabel(settings.youtubeAuth, runtime.paths.cookiesFile)}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Cookies give access to your YouTube account and must be kept private. PakGrab reads them only on this PC, never uploads them, and never displays or logs cookie values. Only use cookies from an account you own, and download only content you have permission to save.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text("Import from browser", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BrowserKind.entries.forEach { browser ->
+                    ModeButton(browser.label, selectedBrowser == browser) {
+                        selectedBrowser = browser
+                        selectedProfile = ""
+                        authMessage = null
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
+                    OutlinedButton(onClick = { profileMenuOpen = true }, enabled = !authBusy) {
+                        Text("Profile: ${selectedProfile.ifBlank { "Default (auto)" }}")
+                    }
+                    DropdownMenu(
+                        expanded = profileMenuOpen,
+                        onDismissRequest = { profileMenuOpen = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Default (auto)") },
+                            onClick = {
+                                selectedProfile = ""
+                                profileMenuOpen = false
+                            },
+                        )
+                        profiles.forEach { profile ->
+                            DropdownMenuItem(
+                                text = { Text(profile) },
+                                onClick = {
+                                    selectedProfile = profile
+                                    profileMenuOpen = false
+                                },
+                            )
+                        }
+                    }
+                }
+                Button(
+                    enabled = !authBusy,
+                    onClick = {
+                        authBusy = true
+                        authMessage = null
+                        scope.launch {
+                            val result = runtime.validateYoutubeBrowserCookies(selectedBrowser, selectedProfile)
+                            if (result.ok) {
+                                runtime.setYoutubeBrowserAuth(selectedBrowser, selectedProfile)
+                            }
+                            authBusy = false
+                            authIsError = !result.ok
+                            authMessage = result.message
+                        }
+                    },
+                ) { Text(if (authBusy) "Checking…" else "Use browser cookies") }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("Import cookies.txt", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Select a Netscape-format cookies.txt file exported from your own browser. It is copied to PakGrab's private app data folder.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    enabled = !authBusy,
+                    onClick = {
+                        val chooser = JFileChooser().apply {
+                            dialogTitle = "Choose Netscape cookies.txt"
+                            fileSelectionMode = JFileChooser.FILES_ONLY
+                            fileFilter = FileNameExtensionFilter("Netscape cookies.txt", "txt")
+                        }
+                        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                            val source = chooser.selectedFile ?: return@OutlinedButton
+                            authBusy = true
+                            authMessage = null
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runtime.importYoutubeCookies(source) }
+                                authBusy = false
+                                authIsError = !result.ok
+                                authMessage = result.message
+                            }
+                        }
+                    },
+                ) { Text("Import cookies.txt") }
+                if (settings.youtubeAuth.mode != YoutubeAuthMode.NONE || runtime.paths.cookiesFile.exists()) {
+                    TextButton(
+                        enabled = !authBusy,
+                        onClick = {
+                            runtime.removeYoutubeAuth()
+                            selectedProfile = ""
+                            authIsError = false
+                            authMessage = "Saved YouTube authentication was removed."
+                        },
+                    ) { Text("Remove authentication") }
+                }
+            }
+            if (authMessage != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = authMessage!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (authIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Tips: sign in to YouTube in your browser first. If browser import fails with a locked database, close the browser completely and retry. Recent Chrome/Edge/Brave versions may encrypt cookies in a way yt-dlp cannot read; in that case export youtube.com cookies as cookies.txt with a browser extension, import it here, then delete the exported file. Keep cookies.txt private and never share it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

@@ -18,8 +18,10 @@ object YtDlpArguments {
         formatId: String? = null,
         ffmpegPath: String? = null,
         concurrentFragments: Int = 4,
-        retries: Int = 10,
+        retries: Int = 3,
+        extractorRetries: Int = 0,
         socketTimeoutSeconds: Int = 15,
+        authArgs: List<String> = emptyList(),
     ): List<String> {
         require(outputDir.isNotBlank()) { "Output folder is empty" }
         val fragments = concurrentFragments.coerceIn(1, 16)
@@ -31,7 +33,13 @@ object YtDlpArguments {
             "--concurrent-fragments", fragments.toString(),
             "--retries", retries.coerceAtLeast(0).toString(),
             "--fragment-retries", retries.coerceAtLeast(0).toString(),
+            "--extractor-retries", extractorRetries.coerceAtLeast(0).toString(),
             "--socket-timeout", socketTimeoutSeconds.coerceAtLeast(1).toString(),
+        )
+        if (authArgs.isNotEmpty()) {
+            args += authArgs
+        }
+        args += listOf(
             "--paths", outputDir,
             "--output", "%(title).200B [%(id)s].%(ext)s",
             "--print", "after_move:${FILE_MARKER}%(filepath)s",
@@ -53,11 +61,22 @@ object YtDlpArguments {
         return args
     }
 
-    fun buildInfoArgs(url: String, socketTimeoutSeconds: Int = 15): List<String> = listOf(
-        "--dump-single-json",
-        "--skip-download",
-        "--no-warnings",
-        "--socket-timeout", socketTimeoutSeconds.coerceAtLeast(1).toString(),
-        url,
-    )
+    fun buildInfoArgs(
+        url: String,
+        socketTimeoutSeconds: Int = 15,
+        authArgs: List<String> = emptyList(),
+    ): List<String> {
+        val args = mutableListOf(
+            "--dump-single-json",
+            "--skip-download",
+            "--no-warnings",
+            "--extractor-retries", "0",
+            "--socket-timeout", socketTimeoutSeconds.coerceAtLeast(1).toString(),
+        )
+        if (authArgs.isNotEmpty()) {
+            args += authArgs
+        }
+        args += url
+        return args
+    }
 }

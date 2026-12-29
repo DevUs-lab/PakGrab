@@ -29,4 +29,20 @@ class DownloadLoggerTest {
         assertTrue(forFirst.all { it.contains("\"downloadId\":\"dl-1\"") })
         assertTrue(logger.readRecent(1).single().contains("resumed"))
     }
+
+    @Test
+    fun neverWritesCookieValuesToLog() {
+        val logger = DownloadLogger(temp.newFolder("logs"))
+        logger.log("dl-cookie", "ERROR", "Cookie: SID=SECRET_HEADER; HSID=SECOND_SECRET")
+        logger.log(
+            "dl-cookie",
+            "ERROR",
+            ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tSECRET_NETSCAPE\t#HttpOnly_.youtube.com",
+        )
+        val text = logger.logFile.readText()
+        assertFalse(text.contains("SECRET_HEADER"))
+        assertFalse(text.contains("SECOND_SECRET"))
+        assertFalse(text.contains("SECRET_NETSCAPE"))
+        assertTrue(text.contains("REDACTED"))
+    }
 }

@@ -1,7 +1,10 @@
 package com.umairdevus.pakgrab.engine
 
+import com.umairdevus.pakgrab.auth.YoutubeAuthService
 import com.umairdevus.pakgrab.log.DownloadLogger
 import com.umairdevus.pakgrab.model.DownloadMode
+import com.umairdevus.pakgrab.model.YoutubeAuth
+import com.umairdevus.pakgrab.util.SecretRedactor
 import com.umairdevus.pakgrab.util.UrlValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,8 @@ class YtDlpDownloadEngine(
     private val toolLocator: ToolLocator,
     private val logger: DownloadLogger,
     private val ytDlpOverride: () -> String = { "" },
+    private val authProvider: () -> YoutubeAuth = { YoutubeAuth() },
+    private val cookiesFile: () -> File? = { null },
 ) : DownloadEngine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -62,6 +67,9 @@ class YtDlpDownloadEngine(
         val env = toolLocator.toolEnvironment(listOf(ytDlp, ffmpeg, deno))
         runCatching { if (!request.outputDir.exists()) request.outputDir.mkdirs() }
 
+        val auth = authProvider()
+        val authFile = cookiesFile()
+        val authArgs = YoutubeAuthService.buildArgs(auth, validatedUrl, authFile)
         val args = YtDlpArguments.buildDownloadArgs(
             url = validatedUrl,
             mode = request.mode,
@@ -69,6 +77,7 @@ class YtDlpDownloadEngine(
             formatId = request.formatId,
             ffmpegPath = ffmpeg?.absolutePath,
             concurrentFragments = request.concurrentFragments,
+            authArgs = authArgs,
         )
         val command = listOf(ytDlp.absolutePath) + args
         val tail = ArrayDeque<String>()
@@ -78,6 +87,13 @@ class YtDlpDownloadEngine(
             "INFO",
             "Tools: yt-dlp=${ytDlp.absolutePath}, ffmpeg=${ffmpeg?.absolutePath ?: "missing"}, deno=${deno?.absolutePath ?: "missing"}",
         )
+        if (YoutubeAuthService.isYoutubeUrl(validatedUrl)) {
+            logger.log(
+                request.downloadId,
+                "INFO",
+                "YouTube authentication: ${YoutubeAuthService.describeForLog(auth, authFile ?: File(""))}",
+            )
+        }
 
         val running = try {
             runner.start(command, env, onLine = { line ->
@@ -107,7 +123,9 @@ class YtDlpDownloadEngine(
             val exitCode = running.awaitExit()
             val errorText = if (exitCode == 0) null else {
                 val lines = synchronized(tail) { tail.toList() }
-                lines.lastOrNull { it.isNotBlank() } ?: "yt-dlp exited with code $exitCode"
+                SecretRedactor.redact(
+                    lines.lastOrNull { it.isNotBlank() } ?: "yt-dlp exited with code $exitCode",
+                )
             }
             if (exitCode != 0) {
                 logger.log(request.downloadId, "ERROR", "Download failed: $errorText")
@@ -120,8 +138,9 @@ class YtDlpDownloadEngine(
     }
 
     private fun failAsync(downloadId: String, listener: EngineListener, message: String) {
-        logger.log(downloadId, "ERROR", message)
-        scope.launch { listener.onExit(-1, message) }
+        val safeMessage = SecretRedactor.redact(message)
+        logger.log(downloadId, "ERROR", safeMessage)
+        scope.launch { listener.onExit(-1, safeMessage) }
     }
 }
 

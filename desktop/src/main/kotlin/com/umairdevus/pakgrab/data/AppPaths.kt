@@ -11,6 +11,8 @@ data class AppPaths(val root: File) {
     val historyFile: File get() = File(root, "history.json")
     val logsDir: File get() = File(root, "logs")
     val toolsDir: File get() = File(root, "tools")
+    val authDir: File get() = File(root, "auth")
+    val cookiesFile: File get() = File(authDir, "cookies.txt")
     val defaultDownloadDir: File
         get() {
             val home = File(System.getProperty("user.home"), "Downloads")

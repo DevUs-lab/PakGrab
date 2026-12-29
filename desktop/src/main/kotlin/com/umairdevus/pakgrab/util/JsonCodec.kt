@@ -1,10 +1,13 @@
 package com.umairdevus.pakgrab.util
 
 import com.umairdevus.pakgrab.model.AppSettings
+import com.umairdevus.pakgrab.model.BrowserKind
 import com.umairdevus.pakgrab.model.DownloadMode
 import com.umairdevus.pakgrab.model.DownloadRecord
 import com.umairdevus.pakgrab.model.DownloadStatus
 import com.umairdevus.pakgrab.model.ThemeMode
+import com.umairdevus.pakgrab.model.YoutubeAuth
+import com.umairdevus.pakgrab.model.YoutubeAuthMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -43,6 +46,11 @@ object JsonCodec {
         put("autoUpdateYtDlp", settings.autoUpdateYtDlp)
         put("notificationsEnabled", settings.notificationsEnabled)
         put("ytDlpPath", settings.ytDlpPath)
+        put("youtubeAuth", buildJsonObject {
+            put("mode", settings.youtubeAuth.mode.name)
+            put("browser", settings.youtubeAuth.browser.name)
+            put("profile", settings.youtubeAuth.browserProfile)
+        })
     }.toString()
 
     fun decodeSettings(text: String, defaults: AppSettings = AppSettings()): AppSettings {
@@ -61,6 +69,15 @@ object JsonCodec {
                 notificationsEnabled = obj.bool("notificationsEnabled")
                     ?: defaults.notificationsEnabled,
                 ytDlpPath = obj.str("ytDlpPath") ?: defaults.ytDlpPath,
+                youtubeAuth = (obj["youtubeAuth"] as? JsonObject)?.let { auth ->
+                    YoutubeAuth(
+                        mode = auth.str("mode")?.let { runCatching { YoutubeAuthMode.valueOf(it) }.getOrNull() }
+                            ?: defaults.youtubeAuth.mode,
+                        browser = auth.str("browser")?.let { runCatching { BrowserKind.valueOf(it) }.getOrNull() }
+                            ?: defaults.youtubeAuth.browser,
+                        browserProfile = auth.str("profile") ?: defaults.youtubeAuth.browserProfile,
+                    )
+                } ?: defaults.youtubeAuth,
             )
         }.getOrDefault(defaults)
     }

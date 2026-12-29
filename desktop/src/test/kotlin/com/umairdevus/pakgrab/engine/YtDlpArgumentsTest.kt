@@ -23,6 +23,8 @@ class YtDlpArgumentsTest {
         assertTrue(args.contains("--progress"))
         assertTrue(args.contains("--newline"))
         assertEquals("8", args[args.indexOf("--concurrent-fragments") + 1])
+        assertEquals("0", args[args.indexOf("--extractor-retries") + 1])
+        assertEquals("3", args[args.indexOf("--retries") + 1])
         assertEquals("/videos", args[args.indexOf("--paths") + 1])
         assertEquals("/tools/ffmpeg", args[args.indexOf("--ffmpeg-location") + 1])
         assertEquals("137+140", args[args.indexOf("-f") + 1])
@@ -65,6 +67,29 @@ class YtDlpArgumentsTest {
         val args = YtDlpArguments.buildInfoArgs("https://example.com/v")
         assertTrue(args.contains("--dump-single-json"))
         assertTrue(args.contains("--skip-download"))
+        assertEquals("0", args[args.indexOf("--extractor-retries") + 1])
         assertEquals("https://example.com/v", args.last())
+    }
+
+    @Test
+    fun placesAuthArgumentsBeforeOutputOptionsAndKeepsUrlLast() {
+        val args = YtDlpArguments.buildDownloadArgs(
+            url = "https://youtu.be/abc",
+            mode = DownloadMode.MP4,
+            outputDir = "/videos",
+            authArgs = listOf("--cookies-from-browser", "chrome:Default"),
+        )
+        val authIndex = args.indexOf("--cookies-from-browser")
+        assertTrue(authIndex >= 0)
+        assertEquals("chrome:Default", args[authIndex + 1])
+        assertTrue(authIndex < args.indexOf("--paths"))
+        assertEquals("https://youtu.be/abc", args.last())
+
+        val info = YtDlpArguments.buildInfoArgs(
+            "https://youtu.be/abc",
+            authArgs = listOf("--cookies", "/private/cookies.txt"),
+        )
+        assertEquals("/private/cookies.txt", info[info.indexOf("--cookies") + 1])
+        assertEquals("https://youtu.be/abc", info.last())
     }
 }

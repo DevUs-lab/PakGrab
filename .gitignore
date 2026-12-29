@@ -33,3 +33,6 @@ Thumbs.db
 .env*
 secrets/
 *.b64
+# Authentication cookies must never be committed
+cookies.txt
+cookies*.txt

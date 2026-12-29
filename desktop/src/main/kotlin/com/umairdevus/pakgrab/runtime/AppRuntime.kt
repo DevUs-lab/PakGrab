@@ -1,19 +1,27 @@
 package com.umairdevus.pakgrab.runtime
 
+import com.umairdevus.pakgrab.auth.AuthValidationResult
+import com.umairdevus.pakgrab.auth.CookieImportResult
+import com.umairdevus.pakgrab.auth.YoutubeAuthService
 import com.umairdevus.pakgrab.data.AppPaths
 import com.umairdevus.pakgrab.data.DownloadStore
 import com.umairdevus.pakgrab.data.SettingsStore
 import com.umairdevus.pakgrab.engine.CommandRunner
 import com.umairdevus.pakgrab.engine.DownloadEngine
 import com.umairdevus.pakgrab.engine.RealCommandRunner
+import com.umairdevus.pakgrab.engine.Tool
 import com.umairdevus.pakgrab.engine.ToolLocator
 import com.umairdevus.pakgrab.engine.VideoInfoService
 import com.umairdevus.pakgrab.engine.YtDlpDownloadEngine
 import com.umairdevus.pakgrab.engine.YtDlpUpdater
 import com.umairdevus.pakgrab.log.DownloadLogger
 import com.umairdevus.pakgrab.model.AppSettings
+import com.umairdevus.pakgrab.model.BrowserKind
 import com.umairdevus.pakgrab.model.DownloadMode
 import com.umairdevus.pakgrab.model.DownloadRecord
+import com.umairdevus.pakgrab.model.YoutubeAuth
+import com.umairdevus.pakgrab.model.YoutubeAuthMode
+import com.umairdevus.pakgrab.util.ErrorMessages
 import com.umairdevus.pakgrab.native.AppBridgeServer
 import com.umairdevus.pakgrab.native.BridgeResponse
 import com.umairdevus.pakgrab.notify.DesktopNotifier
@@ -28,6 +36,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Wires all desktop components together; one instance per app window. */
@@ -62,6 +71,74 @@ class AppRuntime private constructor(
         }
     }
 
+    fun hasActiveYoutubeAuth(): Boolean {
+        val auth = settingsStore.current.youtubeAuth
+        return auth.mode != YoutubeAuthMode.NONE &&
+            (auth.mode != YoutubeAuthMode.COOKIES_FILE || paths.cookiesFile.isFile)
+    }
+
+    fun setYoutubeBrowserAuth(browser: BrowserKind, profile: String) {
+        YoutubeAuthService.removeCookies(paths.cookiesFile)
+        settingsStore.update {
+            it.copy(
+                youtubeAuth = YoutubeAuth(
+                    mode = YoutubeAuthMode.BROWSER,
+                    browser = browser,
+                    browserProfile = profile.trim(),
+                ),
+            )
+        }
+    }
+
+    fun importYoutubeCookies(source: File): CookieImportResult {
+        val result = YoutubeAuthService.importCookies(source, paths.cookiesFile)
+        if (result.ok) {
+            settingsStore.update {
+                it.copy(youtubeAuth = it.youtubeAuth.copy(mode = YoutubeAuthMode.COOKIES_FILE))
+            }
+        }
+        return result
+    }
+
+    fun removeYoutubeAuth(): Boolean {
+        val removed = YoutubeAuthService.removeCookies(paths.cookiesFile)
+        settingsStore.update {
+            it.copy(youtubeAuth = it.youtubeAuth.copy(mode = YoutubeAuthMode.NONE, browserProfile = ""))
+        }
+        return removed
+    }
+
+    suspend fun validateYoutubeBrowserCookies(
+        browser: BrowserKind,
+        profile: String,
+    ): AuthValidationResult = withContext(Dispatchers.IO) {
+        val ytDlp = toolLocator.findYtDlp(settingsStore.current.ytDlpPath)
+            ?: return@withContext AuthValidationResult(false, ErrorMessages.friendly("yt-dlp not found"))
+        val ffmpeg = toolLocator.find(Tool.FFMPEG)
+        val deno = toolLocator.find(Tool.DENO)
+        val env = toolLocator.toolEnvironment(listOf(ytDlp, ffmpeg, deno))
+        val output = StringBuilder()
+        val running = runCatching {
+            runner.start(
+                listOf(ytDlp.absolutePath) + YoutubeAuthService.browserValidationArgs(browser, profile),
+                env,
+                onLine = { line ->
+                    synchronized(output) {
+                        if (output.isNotEmpty()) output.append('\n')
+                        output.append(line)
+                    }
+                },
+            )
+        }.getOrElse { error ->
+            return@withContext AuthValidationResult(
+                false,
+                "Could not start yt-dlp: ${error.message ?: error.javaClass.simpleName}",
+            )
+        }
+        running.awaitExit()
+        YoutubeAuthService.evaluateBrowserCheck(output.toString())
+    }
+
     override fun close() {
         watcher.stop()
         bridge.stop()
@@ -82,11 +159,15 @@ class AppRuntime private constructor(
                 toolLocator = toolLocator,
                 logger = logger,
                 ytDlpOverride = { settingsStore.current.ytDlpPath },
+                authProvider = { settingsStore.current.youtubeAuth },
+                cookiesFile = { paths.cookiesFile },
             )
             val infoService = VideoInfoService(
                 runner = runner,
                 toolLocator = toolLocator,
                 ytDlpOverride = { settingsStore.current.ytDlpPath },
+                authProvider = { settingsStore.current.youtubeAuth },
+                cookiesFile = { paths.cookiesFile },
             )
             val updater = YtDlpUpdater(paths.toolsDir, logger = logger)
             val controller = DownloadController(

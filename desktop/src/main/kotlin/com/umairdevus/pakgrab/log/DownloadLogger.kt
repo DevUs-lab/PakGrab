@@ -1,5 +1,6 @@
 package com.umairdevus.pakgrab.log
 
+import com.umairdevus.pakgrab.util.SecretRedactor
 import com.umairdevus.pakgrab.util.UrlValidator
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -17,7 +18,7 @@ class DownloadLogger(private val logDir: File) {
     val logFile: File get() = File(logDir, "pakgrab.log")
 
     fun log(downloadId: String, level: String = "INFO", message: String) {
-        val safeMessage = UrlValidator.redactUrlsInText(message)
+        val safeMessage = SecretRedactor.redact(UrlValidator.redactUrlsInText(message))
         val line = buildJsonObject {
             put("time", Instant.now().toString())
             put("level", level)

@@ -1,10 +1,13 @@
 package com.umairdevus.pakgrab.data
 
 import com.umairdevus.pakgrab.model.AppSettings
+import com.umairdevus.pakgrab.model.BrowserKind
 import com.umairdevus.pakgrab.model.DownloadMode
 import com.umairdevus.pakgrab.model.DownloadRecord
 import com.umairdevus.pakgrab.model.DownloadStatus
 import com.umairdevus.pakgrab.model.ThemeMode
+import com.umairdevus.pakgrab.model.YoutubeAuth
+import com.umairdevus.pakgrab.model.YoutubeAuthMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -91,6 +94,7 @@ class StoresTest {
                 clipboardDetection = false,
                 autoUpdateYtDlp = false,
                 ytDlpPath = "/opt/yt-dlp",
+                youtubeAuth = YoutubeAuth(YoutubeAuthMode.BROWSER, BrowserKind.EDGE, "Profile 1"),
             )
         }
         val reloaded = SettingsStore(file).current
@@ -100,9 +104,19 @@ class StoresTest {
         assertEquals(false, reloaded.clipboardDetection)
         assertEquals(false, reloaded.autoUpdateYtDlp)
         assertEquals("/opt/yt-dlp", reloaded.ytDlpPath)
+        assertEquals(YoutubeAuth(YoutubeAuthMode.BROWSER, BrowserKind.EDGE, "Profile 1"), reloaded.youtubeAuth)
 
         val clamped = SettingsStore(file).update { it.copy(concurrentDownloads = 99) }
         assertEquals(5, clamped.concurrentDownloads)
+    }
+
+    @Test
+    fun settingsWithoutYoutubeAuthFieldFallBackToDefaults() {
+        val file = temp.newFile("legacy-settings.json")
+        file.writeText("""{"theme":"DARK","concurrentDownloads":3}""")
+        val settings = SettingsStore(file).current
+        assertEquals(ThemeMode.DARK, settings.theme)
+        assertEquals(YoutubeAuth(), settings.youtubeAuth)
     }
 
     @Test

@@ -1,7 +1,10 @@
 package com.umairdevus.pakgrab.engine
 
+import com.umairdevus.pakgrab.auth.YoutubeAuthService
 import com.umairdevus.pakgrab.model.VideoFormat
 import com.umairdevus.pakgrab.model.VideoInfo
+import com.umairdevus.pakgrab.model.YoutubeAuth
+import com.umairdevus.pakgrab.util.SecretRedactor
 import com.umairdevus.pakgrab.util.UrlValidator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +18,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import java.io.File
 
 /** Maps yt-dlp's --dump-single-json output into the app's VideoInfo model. */
 object VideoInfoParser {
@@ -85,6 +89,8 @@ class VideoInfoService(
     private val runner: CommandRunner,
     private val toolLocator: ToolLocator,
     private val ytDlpOverride: () -> String = { "" },
+    private val authProvider: () -> YoutubeAuth = { YoutubeAuth() },
+    private val cookiesFile: () -> File? = { null },
 ) {
     suspend fun fetch(url: String): VideoInfo = withContext(Dispatchers.IO) {
         val validUrl = UrlValidator.validate(url)
@@ -93,8 +99,9 @@ class VideoInfoService(
         val ffmpeg = toolLocator.find(Tool.FFMPEG)
         val deno = toolLocator.find(Tool.DENO)
         val env = toolLocator.toolEnvironment(listOf(ytDlp, ffmpeg, deno))
+        val authArgs = YoutubeAuthService.buildArgs(authProvider(), validUrl, cookiesFile())
         val output = StringBuilder()
-        val command = listOf(ytDlp.absolutePath) + YtDlpArguments.buildInfoArgs(validUrl)
+        val command = listOf(ytDlp.absolutePath) + YtDlpArguments.buildInfoArgs(validUrl, authArgs = authArgs)
         val running = runner.start(command, env, onLine = { line ->
             if (output.isNotEmpty()) output.append('\n')
             output.append(line)
@@ -102,7 +109,8 @@ class VideoInfoService(
         val exit = running.awaitExit()
         val text = output.toString()
         if (exit != 0) {
-            throw IllegalStateException("Could not load video info: ${text.lines().takeLast(5).joinToString("\n")}")
+            val safe = SecretRedactor.redact(text)
+            throw IllegalStateException("Could not load video info: ${safe.lines().takeLast(5).joinToString("\n")}")
         }
         VideoInfoParser.parse(text)
     }

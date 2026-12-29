@@ -1,7 +1,10 @@
 package com.umairdevus.pakgrab.engine
 
 import com.umairdevus.pakgrab.log.DownloadLogger
+import com.umairdevus.pakgrab.model.BrowserKind
 import com.umairdevus.pakgrab.model.DownloadMode
+import com.umairdevus.pakgrab.model.YoutubeAuth
+import com.umairdevus.pakgrab.model.YoutubeAuthMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -155,6 +158,104 @@ class EngineTest {
         val service = VideoInfoService(FakeRunner(listOf("ERROR: no video"), 1), locator(tools))
         val failure = runCatching { runBlocking { service.fetch("https://example.com/v") } }.exceptionOrNull()
         assertTrue(failure!!.message!!.contains("Could not load video info"))
+    }
+
+    @Test
+    fun youtubeAuthArgsArePassedOnlyToYoutubeUrls() {
+        val tools = toolsDirWithYtDlp()
+        val cookies = temp.newFile("cookies.txt").apply { writeText("cookie file") }
+        val browserAuth = YoutubeAuth(YoutubeAuthMode.BROWSER, BrowserKind.EDGE, "Profile 1")
+        val youtubeRunner = FakeRunner(exitCode = 0)
+        val youtubeEngine = YtDlpDownloadEngine(
+            youtubeRunner,
+            locator(tools),
+            logger(),
+            authProvider = { browserAuth },
+            cookiesFile = { cookies },
+        )
+        youtubeEngine.start(
+            EngineRequest("yt-1", "https://youtu.be/abc", DownloadMode.MP4, null, temp.newFolder()),
+            listener(),
+        )
+        val youtubeCommand = youtubeRunner.command!!
+        assertTrue(youtubeCommand.contains("--cookies-from-browser"))
+        assertEquals("edge:Profile 1", youtubeCommand[youtubeCommand.indexOf("--cookies-from-browser") + 1])
+
+        val otherRunner = FakeRunner(exitCode = 0)
+        val otherEngine = YtDlpDownloadEngine(
+            otherRunner,
+            locator(tools),
+            logger(),
+            authProvider = { browserAuth },
+            cookiesFile = { cookies },
+        )
+        otherEngine.start(
+            EngineRequest("other-1", "https://example.com/v", DownloadMode.MP4, null, temp.newFolder()),
+            listener(),
+        )
+        assertFalse(otherRunner.command!!.contains("--cookies-from-browser"))
+
+        val fileRunner = FakeRunner(exitCode = 0)
+        val fileEngine = YtDlpDownloadEngine(
+            fileRunner,
+            locator(tools),
+            logger(),
+            authProvider = { YoutubeAuth(YoutubeAuthMode.COOKIES_FILE) },
+            cookiesFile = { cookies },
+        )
+        fileEngine.start(
+            EngineRequest("yt-2", "https://www.youtube.com/watch?v=abc", DownloadMode.MP4, null, temp.newFolder()),
+            listener(),
+        )
+        val fileCommand = fileRunner.command!!
+        assertEquals(cookies.absolutePath, fileCommand[fileCommand.indexOf("--cookies") + 1])
+    }
+
+    @Test
+    fun engineRedactsCookieValuesFromErrorAndLogs() {
+        val tools = toolsDirWithYtDlp()
+        val log = logger()
+        val runner = FakeRunner(lines = listOf("ERROR: Cookie: SID=SECRET_COOKIE_VALUE"), exitCode = 1)
+        val engine = YtDlpDownloadEngine(runner, locator(tools), log)
+        val exited = CountDownLatch(1)
+        var error: String? = null
+        engine.start(
+            EngineRequest("dl-secret", "https://example.com/v", DownloadMode.MP4, null, temp.newFolder()),
+            listener(onExit = { _, message -> error = message; exited.countDown() }),
+        )
+        assertTrue(exited.await(5, TimeUnit.SECONDS))
+        assertFalse(error!!.contains("SECRET_COOKIE_VALUE"))
+        assertTrue(error!!.contains("REDACTED"))
+        assertFalse(log.readFor("dl-secret").joinToString("\n").contains("SECRET_COOKIE_VALUE"))
+    }
+
+    @Test
+    fun videoInfoServicePassesAuthArgsOnlyForYoutube() {
+        val tools = toolsDirWithYtDlp()
+        val auth = YoutubeAuth(YoutubeAuthMode.BROWSER, BrowserKind.CHROME, "Default")
+        val youtubeRunner = FakeRunner(
+            lines = listOf("""{"title":"YT","formats":[]}"""),
+            exitCode = 0,
+        )
+        val service = VideoInfoService(
+            youtubeRunner,
+            locator(tools),
+            authProvider = { auth },
+            cookiesFile = { null },
+        )
+        runBlocking { service.fetch("https://www.youtube.com/watch?v=abc") }
+        assertTrue(youtubeRunner.command!!.contains("--cookies-from-browser"))
+        assertEquals("chrome:Default", youtubeRunner.command!![youtubeRunner.command!!.indexOf("--cookies-from-browser") + 1])
+
+        val otherRunner = FakeRunner(lines = listOf("""{"title":"Other","formats":[]}"""), exitCode = 0)
+        val otherService = VideoInfoService(
+            otherRunner,
+            locator(tools),
+            authProvider = { auth },
+            cookiesFile = { null },
+        )
+        runBlocking { otherService.fetch("https://example.com/v") }
+        assertFalse(otherRunner.command!!.contains("--cookies-from-browser"))
     }
 }
 

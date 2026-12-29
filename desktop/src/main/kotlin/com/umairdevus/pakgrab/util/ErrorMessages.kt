@@ -1,18 +1,60 @@
 package com.umairdevus.pakgrab.util
 
-enum class ErrorKind { VPN_OR_BLOCKED, DRM_PROTECTED, NETWORK, TOOL_MISSING, INVALID_URL, UNKNOWN }
+enum class ErrorKind {
+    YOUTUBE_AUTH_REQUIRED,
+    RATE_LIMITED,
+    BAD_REQUEST,
+    COOKIES_INVALID,
+    BROWSER_PROFILE_UNAVAILABLE,
+    BROWSER_DB_LOCKED,
+    BROWSER_COOKIE_ERROR,
+    VPN_OR_BLOCKED,
+    DRM_PROTECTED,
+    NETWORK,
+    TOOL_MISSING,
+    INVALID_URL,
+    UNKNOWN,
+}
 
 /** Turns raw engine output into plain-language messages for the UI. */
 object ErrorMessages {
 
     fun classify(raw: String): ErrorKind {
-        val lower = raw.lowercase()
+        val lower = raw.lowercase().replace('’', '\'')
         return when {
             lower.contains("drm") || lower.contains("encrypted") -> ErrorKind.DRM_PROTECTED
             lower.contains("yt-dlp not found") || lower.contains("ffmpeg not found") ->
                 ErrorKind.TOOL_MISSING
             lower.contains("doesn't look like a valid link") || lower.contains("only http and https") ->
                 ErrorKind.INVALID_URL
+            lower.contains("could not copy") && lower.contains("cookie") ||
+                lower.contains("database is locked") ||
+                lower.contains("cookie database") && lower.contains("locked") ||
+                lower.contains("cookies database") && lower.contains("locked") ->
+                ErrorKind.BROWSER_DB_LOCKED
+            lower.contains("could not find") && lower.contains("cookies database") ||
+                lower.contains("could not find") && lower.contains("cookie database") ||
+                lower.contains("profile") && (lower.contains("not found") || lower.contains("does not exist") || lower.contains("unavailable")) ->
+                ErrorKind.BROWSER_PROFILE_UNAVAILABLE
+            lower.contains("failed to decrypt") || lower.contains("dpapi") ||
+                lower.contains("app-bound") || lower.contains("permission denied") && lower.contains("cookie") ||
+                lower.contains("failed to extract cookies") || lower.contains("could not extract cookies") ||
+                lower.contains("failed to load cookies") ->
+                ErrorKind.BROWSER_COOKIE_ERROR
+            lower.contains("cookies are no longer valid") ||
+                lower.contains("does not look like a netscape format cookies file") ||
+                lower.contains("invalid cookies") || lower.contains("expired cookies") ||
+                lower.contains("cookie has expired") ||
+                lower.contains("cookie") && (lower.contains("expired") || lower.contains("invalid")) ->
+                ErrorKind.COOKIES_INVALID
+            lower.contains("sign in to confirm") ||
+                lower.contains("use --cookies-from-browser or --cookies") ->
+                ErrorKind.YOUTUBE_AUTH_REQUIRED
+            lower.contains("http error 429") || lower.contains("too many requests") ||
+                lower.contains("rate limit") || lower.contains("rate-limit") ->
+                ErrorKind.RATE_LIMITED
+            lower.contains("http error 400") || lower.contains("400: bad request") ||
+                lower.contains("bad request") -> ErrorKind.BAD_REQUEST
             lower.contains("403") || lower.contains("forbidden") || lower.contains("blocked") ||
                 lower.contains("geo restrict") || lower.contains("not available in your country") ||
                 lower.contains("vpn") -> ErrorKind.VPN_OR_BLOCKED
@@ -25,7 +67,25 @@ object ErrorMessages {
         }
     }
 
-    fun friendly(raw: String): String = when (classify(raw)) {
+    fun friendly(raw: String, youtubeAuthConfigured: Boolean = false): String = when (classify(raw)) {
+        ErrorKind.YOUTUBE_AUTH_REQUIRED ->
+            if (youtubeAuthConfigured) {
+                "YouTube rejected the saved authentication. Your cookies may be expired or incomplete. Open Settings > YouTube Authentication to update them, or remove them and sign in again in your browser."
+            } else {
+                "YouTube requires a signed-in session for this video. Open Settings > YouTube Authentication to use cookies from Chrome, Edge or Brave, or import a cookies.txt file, then press Retry."
+            }
+        ErrorKind.RATE_LIMITED ->
+            "YouTube is rate-limiting requests (HTTP 429 Too Many Requests). Wait a few minutes before trying again and do not retry repeatedly. If you have not configured YouTube Authentication in Settings, add your own cookies first."
+        ErrorKind.BAD_REQUEST ->
+            "The site rejected the request (HTTP 400 Bad Request). Try updating yt-dlp or your YouTube cookies in Settings, then retry once."
+        ErrorKind.COOKIES_INVALID ->
+            "The saved YouTube cookies are invalid or expired. Import fresh cookies in Settings > YouTube Authentication or remove them, then sign in again in your browser."
+        ErrorKind.BROWSER_PROFILE_UNAVAILABLE ->
+            "The selected browser profile was not found or has no cookies. Choose another profile in Settings > YouTube Authentication or import a cookies.txt file."
+        ErrorKind.BROWSER_DB_LOCKED ->
+            "The browser cookie database is locked or could not be copied. Close Chrome/Edge/Brave completely, then retry or re-import your cookies, or import a cookies.txt file instead."
+        ErrorKind.BROWSER_COOKIE_ERROR ->
+            "The browser cookies could not be read (encryption or permissions). Export cookies.txt from your browser and import it in Settings > YouTube Authentication instead."
         ErrorKind.VPN_OR_BLOCKED ->
             "This site may be blocking your connection or VPN. Try another VPN server or use split tunneling to exclude PakGrab."
         ErrorKind.DRM_PROTECTED ->

@@ -240,6 +240,34 @@ cut into the stem as negative space. Flat, no text, original.
     debounced search and open folder; settings (folder chooser, theme,
     concurrency, clipboard/auto-update/notifications toggles, tool status,
     yt-dlp update); about screen; tray notifications and unit tests.
+  - Job 3.6 done (2026-12-29): Windows desktop YouTube authentication fix.
+    Root cause from the owner's app log: yt-dlp was already current
+    (2026.12.12) with bundled Deno and FFmpeg, but `YtDlpDownloadEngine` never
+    passed any cookie/auth arguments, so YouTube returned HTTP 429 followed by
+    "Sign in to confirm you're not a bot". Added local-only authentication:
+    Settings → YouTube Authentication can read cookies from Chrome, Edge or
+    Brave (explicit consent button, discovered profile dropdown, local
+    `file:///` validation before saving) or import a Netscape cookies.txt into
+    `%APPDATA%\PakGrab\auth\cookies.txt` with owner-only permissions; supports
+    status without cookie values, switching methods and removing saved
+    authentication (deletes the imported file). Cookies are passed to yt-dlp
+    (`--cookies-from-browser` / `--cookies`) only for YouTube hosts, never
+    logged/uploaded/shown, and are redacted from logs/error text (`Cookie:`,
+    Netscape lines, `SID=...` etc.). Added distinct error handling for sign-in
+    required (configured vs not), 429 rate limit, 400 bad request, expired/
+    invalid cookies, missing browser profile, locked cookie database, browser
+    decryption/permission errors and network failures; reduced download
+    retries from 10 to 3 and set `--extractor-retries 0` so 429s are not
+    hammered. Added auth fields to settings JSON, `.gitignore` cookie rules and
+    unit tests for arg building, import/removal, redaction, error mapping,
+    engine wiring and runtime persistence. Verified: desktop `test` (all 82
+    unit tests pass), `createDistributable` and `packageMsi` succeed. Real
+    yt-dlp probes on this PC: Chrome returned "Could not copy Chrome cookie
+    database" and Edge/Brave returned "Failed to decrypt with DPAPI"
+    (browser-level lock/new encryption), and no real signed-in cookie source
+    was available, so successful YouTube authentication/download has NOT been
+    verified on a real account yet; cookies.txt fallback is covered by tests
+    only. No release or tag published.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
   - Job 4.1 done: MV3 extension with fixed public key/id, Shadow DOM Download
     button overlay on videos (all frames, fullscreen aware, no external

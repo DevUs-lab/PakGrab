@@ -13,6 +13,21 @@ enum class DownloadStatus {
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+enum class YoutubeAuthMode { NONE, BROWSER, COOKIES_FILE }
+
+enum class BrowserKind(val label: String, val ytDlpName: String) {
+    CHROME("Chrome", "chrome"),
+    EDGE("Edge", "edge"),
+    BRAVE("Brave", "brave"),
+}
+
+/** YouTube authentication stays local: either read from a browser or a local cookies.txt. */
+data class YoutubeAuth(
+    val mode: YoutubeAuthMode = YoutubeAuthMode.NONE,
+    val browser: BrowserKind = BrowserKind.CHROME,
+    val browserProfile: String = "",
+)
+
 data class DownloadRecord(
     val id: String,
     val url: String,
@@ -38,6 +53,7 @@ data class AppSettings(
     val autoUpdateYtDlp: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val ytDlpPath: String = "",
+    val youtubeAuth: YoutubeAuth = YoutubeAuth(),
 )
 
 data class VideoFormat(
