@@ -68,11 +68,13 @@ try {
 
     # --- Deno -------------------------------------------------------------
     $denoZip = Join-Path $Tmp "deno.zip"
-    $denoSumFile = Join-Path $Tmp "deno.sha256"
+    $denoSumFile = Join-Path $Tmp "deno.sha256sum"
     Get-RemoteFile "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" $denoZip
-    Get-RemoteFile "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256" $denoSumFile
-    $expectedDeno = ((Get-Content -LiteralPath $denoSumFile -Raw).Trim() -split "\s+")[0]
-    if (-not $expectedDeno) { throw "Could not read Deno checksum" }
+    Get-RemoteFile "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum" $denoSumFile
+    $denoSumText = Get-Content -LiteralPath $denoSumFile -Raw
+    $denoSumMatch = [regex]::Match($denoSumText, "[0-9a-fA-F]{64}")
+    if (-not $denoSumMatch.Success) { throw "Could not read Deno checksum" }
+    $expectedDeno = $denoSumMatch.Value
     Assert-Checksum -File $denoZip -Expected $expectedDeno -Label "Deno"
     $denoDir = Join-Path $Tmp "deno"
     Expand-Archive -LiteralPath $denoZip -DestinationPath $denoDir -Force

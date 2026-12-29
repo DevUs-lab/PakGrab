@@ -60,7 +60,7 @@ install -m 0755 "$FFMPEG_DIR/bin/ffprobe" "$DEST/ffprobe"
 
 # --- Deno -----------------------------------------------------------------
 curl -fsSL -o "$TMP/deno.zip" "https://github.com/denoland/deno/releases/latest/download/$DENO_ASSET"
-EXPECTED_DENO="$(curl -fsSL "https://github.com/denoland/deno/releases/latest/download/$DENO_ASSET.sha256" | awk '{print $1}')"
+EXPECTED_DENO="$(curl -fsSL "https://github.com/denoland/deno/releases/latest/download/$DENO_ASSET.sha256sum" | grep -ioE '[0-9a-f]{64}' | head -n 1)"
 if [ -z "$EXPECTED_DENO" ]; then
   echo "Could not fetch Deno checksum" >&2
   exit 1
