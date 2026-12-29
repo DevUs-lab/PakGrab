@@ -75,6 +75,6 @@ install -m 0755 "$TMP/deno" "$DEST/deno"
 
 # --- Sanity check ---------------------------------------------------------
 "$DEST/yt-dlp" --version
-"$DEST/ffmpeg" -version | head -n 1
-"$DEST/deno" --version | head -n 1
+"$DEST/ffmpeg" -version >/dev/null
+"$DEST/deno" --version >/dev/null
 echo "Tools ready in $DEST"

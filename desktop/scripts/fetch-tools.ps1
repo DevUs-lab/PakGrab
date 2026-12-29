@@ -85,10 +85,12 @@ try {
     # --- Sanity check -----------------------------------------------------
     & (Join-Path $Destination "yt-dlp.exe") --version
     if ($LASTEXITCODE -ne 0) { throw "yt-dlp.exe did not run" }
-    & (Join-Path $Destination "ffmpeg.exe") -version | Select-Object -First 1
+    $ffmpegVersion = & (Join-Path $Destination "ffmpeg.exe") -version
     if ($LASTEXITCODE -ne 0) { throw "ffmpeg.exe did not run" }
-    & (Join-Path $Destination "deno.exe") --version | Select-Object -First 1
+    $ffmpegVersion | Select-Object -First 1
+    $denoVersion = & (Join-Path $Destination "deno.exe") --version
     if ($LASTEXITCODE -ne 0) { throw "deno.exe did not run" }
+    $denoVersion | Select-Object -First 1
 
     Write-Host "Tools ready in $Destination"
 } finally {
