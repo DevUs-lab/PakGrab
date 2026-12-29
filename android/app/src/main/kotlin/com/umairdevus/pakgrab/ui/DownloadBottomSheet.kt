@@ -408,13 +408,8 @@ private fun SheetErrorContent(
 ) {
     val clipboard = LocalClipboardManager.current
 
-    val userMessage: String = when (friendlyErrorMessage(rawMessage)) {
-        "vpn_block" ->
-            "This site may be blocking your VPN. Try changing VPN server or use split tunneling to exclude PakGrab."
-        "drm_protected" ->
-            "This video is DRM-protected. PakGrab cannot download it."
-        else -> rawMessage
-    }
+    val safeRawMessage = com.umairdevus.pakgrab.data.log.SecretRedactor.redact(rawMessage)
+    val userMessage: String = friendlyErrorUserMessage(safeRawMessage)
 
     Column(
         modifier = Modifier
@@ -438,7 +433,7 @@ private fun SheetErrorContent(
             modifier = Modifier.fillMaxWidth(),
         ) {
             OutlinedButton(
-                onClick = { clipboard.setText(AnnotatedString(rawMessage)) },
+                onClick = { clipboard.setText(AnnotatedString(safeRawMessage)) },
                 modifier = Modifier.weight(1f),
             ) {
                 Text("Copy log")

@@ -338,7 +338,7 @@ private fun HistoryDetailPane(
         record.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
             Spacer(Modifier.height(8.dp))
             Text(
-                text = message,
+                text = friendlyErrorUserMessage(message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )

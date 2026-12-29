@@ -7,12 +7,14 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.umairdevus.pakgrab.data.engine.DownloadEngine
+import com.umairdevus.pakgrab.data.engine.DownloadErrorMessages
 import com.umairdevus.pakgrab.data.engine.DownloadExporter
 import com.umairdevus.pakgrab.data.engine.DownloadFormat
 import com.umairdevus.pakgrab.data.engine.DownloadOutput
 import com.umairdevus.pakgrab.data.engine.DownloadRequest
 import com.umairdevus.pakgrab.data.engine.FilenameSanitizer
 import com.umairdevus.pakgrab.data.log.DownloadLogger
+import com.umairdevus.pakgrab.data.log.SecretRedactor
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.repository.DownloadRepository
 import dagger.assisted.Assisted
@@ -140,7 +142,10 @@ class DownloadWorker @AssistedInject constructor(
 
             Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
         } catch (ex: Exception) {
-            Log.e(TAG, "[$downloadId] download failed", ex)
+            // Never log the raw exception: yt-dlp stderr could contain cookie
+            // values or tokens. Redact before logging, storing or notifying.
+            val rawMessage = SecretRedactor.redact(ex.message ?: "Unknown error")
+            Log.e(TAG, "[$downloadId] download failed: $rawMessage")
             // Check if cancelled externally
             val current = repository.getById(downloadId)
             when (current?.status) {
@@ -153,12 +158,12 @@ class DownloadWorker @AssistedInject constructor(
                     Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
                 }
                 else -> {
-                    val message = ex.message ?: "Unknown error"
-                    repository.updateStatusWithError(downloadId, DownloadStatus.FAILED, message)
-                    logger.log(downloadId, "FAILED", url, message)
+                    val userMessage = DownloadErrorMessages.userMessage(rawMessage)
+                    repository.updateStatusWithError(downloadId, DownloadStatus.FAILED, userMessage)
+                    logger.log(downloadId, "FAILED", url, rawMessage)
                     Result.failure(workDataOf(
                         KEY_OUT_DOWNLOAD_ID to downloadId,
-                        KEY_OUT_ERROR to message,
+                        KEY_OUT_ERROR to userMessage,
                     ))
                 }
             }

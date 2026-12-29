@@ -432,7 +432,7 @@ private fun DownloadDetailPane(
         record.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
             Spacer(Modifier.height(12.dp))
             Text(
-                text = message,
+                text = friendlyErrorUserMessage(message),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )

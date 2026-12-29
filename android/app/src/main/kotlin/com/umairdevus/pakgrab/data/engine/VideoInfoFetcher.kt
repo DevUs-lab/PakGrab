@@ -1,5 +1,6 @@
 package com.umairdevus.pakgrab.data.engine
 
+import com.umairdevus.pakgrab.data.auth.YoutubeAuthManager
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,7 +15,9 @@ import javax.inject.Singleton
  * a shell-dangerous string to [YoutubeDL].
  */
 @Singleton
-class VideoInfoFetcher @Inject constructor() {
+class VideoInfoFetcher @Inject constructor(
+    private val youtubeAuthManager: YoutubeAuthManager,
+) {
 
     /**
      * Returns a [VideoInfo] for [url].
@@ -24,7 +27,11 @@ class VideoInfoFetcher @Inject constructor() {
      */
     suspend fun fetch(url: String): VideoInfo = withContext(Dispatchers.IO) {
         UrlValidator.validate(url)
-        val raw = YoutubeDL.getInstance().getInfo(url)
+        val request = DownloadRequestBuilder.buildInfo(
+            url = url,
+            authArgs = youtubeAuthManager.authArgsFor(url),
+        )
+        val raw = YoutubeDL.getInstance().getInfo(request)
         mapToVideoInfo(raw)
     }
 

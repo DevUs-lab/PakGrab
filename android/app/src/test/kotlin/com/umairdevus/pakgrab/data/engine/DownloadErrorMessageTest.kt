@@ -1,0 +1,90 @@
+package com.umairdevus.pakgrab.data.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DownloadErrorMessageTest {
+
+    private val reportedFailure = """
+        WARNING: [youtube] Unable to download webpage:
+        HTTP Error 429: Too Many Requests.
+
+        WARNING: [youtube] YouTube said:
+        ERROR - Precondition check failed.
+
+        WARNING: [youtube] HTTP Error 400: Bad Request.
+
+        Unable to download API page.
+    """.trimIndent()
+
+    @Test
+    fun classifiesYoutubeFailuresSeparately() {
+        assertEquals(
+            DownloadErrorKind.YOUTUBE_AUTH_REQUIRED,
+            DownloadErrorMessages.classify(
+                "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.",
+            ),
+        )
+        assertEquals(
+            DownloadErrorKind.COOKIES_INVALID,
+            DownloadErrorMessages.classify("ERROR: The provided cookies are no longer valid"),
+        )
+        assertEquals(
+            DownloadErrorKind.PRECONDITION_FAILED,
+            DownloadErrorMessages.classify("WARNING: [youtube] YouTube said: ERROR - Precondition check failed."),
+        )
+        assertEquals(
+            DownloadErrorKind.RATE_LIMITED,
+            DownloadErrorMessages.classify("WARNING: [youtube] Unable to download webpage: HTTP Error 429: Too Many Requests."),
+        )
+        assertEquals(
+            DownloadErrorKind.BAD_REQUEST,
+            DownloadErrorMessages.classify("WARNING: [youtube] HTTP Error 400: Bad Request."),
+        )
+    }
+
+    @Test
+    fun combinedReportedFailureIsRecognisedAsPreconditionAndMentionsRetryGuidance() {
+        assertEquals(
+            DownloadErrorKind.PRECONDITION_FAILED,
+            DownloadErrorMessages.classify(reportedFailure),
+        )
+        val message = DownloadErrorMessages.userMessage(reportedFailure)
+        assertTrue(message.contains("precondition"))
+        assertTrue(message.contains("Update yt-dlp"))
+        assertTrue(message.contains("Retry once"))
+        assertTrue(message.contains("429"))
+    }
+
+    @Test
+    fun userMessagesGiveDistinctGuidanceAndNeverContainCookieValues() {
+        val auth = DownloadErrorMessages.userMessage(
+            "Sign in to confirm you're not a bot. Cookie: SID=SECRET_VALUE",
+        )
+        assertTrue(auth.contains("YouTube Authentication"))
+        assertFalse(auth.contains("SECRET_VALUE"))
+
+        val rate = DownloadErrorMessages.userMessage("HTTP Error 429: Too Many Requests")
+        assertTrue(rate.contains("429"))
+        assertTrue(rate.contains("Wait"))
+
+        val bad = DownloadErrorMessages.userMessage("HTTP Error 400: Bad Request")
+        assertTrue(bad.contains("400"))
+        assertTrue(bad.contains("Update yt-dlp"))
+
+        val invalid = DownloadErrorMessages.userMessage("The provided cookies are no longer valid")
+        assertTrue(invalid.contains("expired"))
+        assertTrue(invalid.contains("Settings"))
+    }
+
+    @Test
+    fun legacyMessagesKeepExistingSentinelsAndGenericFallback() {
+        assertEquals("vpn_block", DownloadErrorMessages.code("HTTP Error 403: Forbidden"))
+        assertEquals("drm_protected", DownloadErrorMessages.code("DRM encrypted stream"))
+        assertEquals("Network timeout", DownloadErrorMessages.code("Network timeout"))
+        assertTrue(DownloadErrorMessages.userMessage("HTTP Error 403: Forbidden").contains("VPN"))
+        assertTrue(DownloadErrorMessages.userMessage("DRM encrypted stream").contains("DRM-protected"))
+    }
+}

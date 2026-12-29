@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.umairdevus.pakgrab.BuildConfig
+import com.umairdevus.pakgrab.data.auth.YoutubeCookieRules
 import com.umairdevus.pakgrab.data.settings.SettingsRepository
 import com.umairdevus.pakgrab.data.settings.Theme
 
@@ -63,6 +64,8 @@ fun SettingsScreen(
     val downloadFolder by viewModel.downloadFolder.collectAsState()
     val theme by viewModel.theme.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
+    val youtubeAuthConfigured by viewModel.youtubeAuthConfigured.collectAsState()
+    val youtubeAuthUiState by viewModel.youtubeAuthUiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -82,6 +85,13 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri: Uri? ->
         if (uri != null) viewModel.setDownloadFolder(uri)
+    }
+
+    // SAF cookies.txt picker (read once into private no-backup storage)
+    val cookiesPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) viewModel.importYoutubeCookies(uri)
     }
 
     Scaffold(
@@ -147,6 +157,64 @@ fun SettingsScreen(
                     ?: "Default folder"
                 Text(label)
             }
+
+            Spacer(Modifier.height(24.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(16.dp))
+
+            // ---- YouTube Authentication ----
+            SectionHeader("YouTube Authentication")
+            Text(
+                text = YoutubeCookieRules.statusLabel(youtubeAuthConfigured),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Cookies give access to your YouTube account and must be kept private. Import a Netscape cookies.txt exported from your own signed-in browser. PakGrab stores it only in private app storage excluded from backups, sends it only for YouTube URLs, never uploads it, and never shows or logs cookie values.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = { cookiesPickerLauncher.launch(arrayOf("*/*")) },
+                    enabled = youtubeAuthUiState !is YoutubeAuthUiState.Working,
+                ) {
+                    Text("Import cookies.txt")
+                }
+                if (youtubeAuthUiState is YoutubeAuthUiState.Working) {
+                    Spacer(Modifier.padding(start = 12.dp))
+                    CircularProgressIndicator(modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            if (youtubeAuthConfigured) {
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = { viewModel.removeYoutubeCookies() },
+                    enabled = youtubeAuthUiState !is YoutubeAuthUiState.Working,
+                ) {
+                    Text("Remove authentication")
+                }
+            }
+            (youtubeAuthUiState as? YoutubeAuthUiState.Result)?.let { result ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = result.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (result.isError) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Android cannot read desktop browser profiles directly. In a browser where you are signed in to YouTube, export youtube.com cookies as a Netscape cookies.txt (for example with a cookies.txt browser extension), transfer the file to your phone, and import it here. Delete the exported file afterwards. If YouTube still asks you to sign in, or returns HTTP 429/400, wait a few minutes before retrying instead of retrying repeatedly.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             Spacer(Modifier.height(24.dp))
             HorizontalDivider()

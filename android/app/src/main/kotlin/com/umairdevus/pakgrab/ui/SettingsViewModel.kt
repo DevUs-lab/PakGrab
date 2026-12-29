@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.umairdevus.pakgrab.data.auth.YoutubeAuthManager
 import com.umairdevus.pakgrab.data.engine.YtDlpUpdater
 import com.umairdevus.pakgrab.data.settings.SettingsRepository
 import com.umairdevus.pakgrab.data.settings.Theme
@@ -26,11 +27,19 @@ sealed interface UpdateState {
     data class Done(val message: String) : UpdateState
 }
 
+/** UI state for the YouTube Authentication section. */
+sealed interface YoutubeAuthUiState {
+    data object Idle : YoutubeAuthUiState
+    data object Working : YoutubeAuthUiState
+    data class Result(val message: String, val isError: Boolean) : YoutubeAuthUiState
+}
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val ytDlpUpdater: YtDlpUpdater,
+    private val youtubeAuthManager: YoutubeAuthManager,
 ) : ViewModel() {
 
     val concurrentDownloads: StateFlow<Int> = settingsRepository.concurrentDownloads
@@ -69,6 +78,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+
+    /** True when a private YouTube cookies.txt is stored; no cookie values are exposed. */
+    val youtubeAuthConfigured: StateFlow<Boolean> = youtubeAuthManager.configured
+
+    private val _youtubeAuthUiState = MutableStateFlow<YoutubeAuthUiState>(YoutubeAuthUiState.Idle)
+    val youtubeAuthUiState: StateFlow<YoutubeAuthUiState> = _youtubeAuthUiState.asStateFlow()
 
     fun setConcurrentDownloads(count: Int) {
         viewModelScope.launch {
@@ -109,5 +124,32 @@ class SettingsViewModel @Inject constructor(
 
     fun clearUpdateState() {
         _updateState.value = UpdateState.Idle
+    }
+
+    /** Import a Netscape cookies.txt picked with the Storage Access Framework. */
+    fun importYoutubeCookies(uri: Uri) {
+        if (_youtubeAuthUiState.value is YoutubeAuthUiState.Working) return
+        _youtubeAuthUiState.value = YoutubeAuthUiState.Working
+        viewModelScope.launch {
+            val result = youtubeAuthManager.importFromUri(uri)
+            _youtubeAuthUiState.value = YoutubeAuthUiState.Result(result.message, !result.ok)
+        }
+    }
+
+    /** Remove saved YouTube authentication and delete the private cookies file. */
+    fun removeYoutubeCookies() {
+        if (_youtubeAuthUiState.value is YoutubeAuthUiState.Working) return
+        _youtubeAuthUiState.value = YoutubeAuthUiState.Working
+        viewModelScope.launch {
+            val removed = youtubeAuthManager.remove()
+            _youtubeAuthUiState.value = if (removed) {
+                YoutubeAuthUiState.Result("Saved YouTube authentication was removed.", false)
+            } else {
+                YoutubeAuthUiState.Result(
+                    "Could not remove the saved cookies file. Try again.",
+                    true,
+                )
+            }
+        }
     }
 }

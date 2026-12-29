@@ -1,6 +1,6 @@
 package com.umairdevus.pakgrab.data.engine
 
-import android.util.Log
+import com.umairdevus.pakgrab.data.auth.YoutubeAuthManager
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
@@ -12,27 +12,24 @@ import javax.inject.Singleton
  * Executes, pauses and resumes yt-dlp downloads via the YoutubeDL-Android
  * request-object API.  URLs are NEVER passed through a shell string.
  *
- * Download options applied to every request:
+ * Download options applied to every request (see [DownloadRequestBuilder]):
  * - `--concurrent-fragments 4`  — faster fragmented streams
  * - `--socket-timeout 30`       — connection timeout (seconds)
- * - `--retries 10`              — retry count on transient errors
+ * - `--retries 3`               — conservative transient-error retries
+ * - `--fragment-retries 3`      — stall detection without hammering
+ * - `--extractor-retries 0`     — do not repeatedly retry extractor/HTTP 429
  * - `--retry-sleep 5`           — seconds between retries
- * - stall detection: `--fragment-retries 10` + download archive keeps progress
- * - output template `%(title)s.%(ext)s`
+ * - `--no-part`                 — write directly; easier to resume
+ * - `--cookies <private file>`  — ONLY for YouTube URLs when the user imported
+ *                                 a cookies.txt in Settings; never for other sites.
  *
  * Resume is implemented by restarting the request with `--continue`.
  * Pause destroys the in-progress yt-dlp process by its [DownloadRequest.downloadId].
  */
 @Singleton
-class DownloadEngine @Inject constructor() {
-
-    companion object {
-        private const val TAG = "DownloadEngine"
-        private const val CONCURRENT_FRAGMENTS = 4
-        private const val SOCKET_TIMEOUT_SECS = 30
-        private const val RETRIES = 10
-        private const val RETRY_SLEEP_SECS = 5
-    }
+class DownloadEngine @Inject constructor(
+    private val youtubeAuthManager: YoutubeAuthManager,
+) {
 
     /**
      * Start a new download for [request].
@@ -97,26 +94,13 @@ class DownloadEngine @Inject constructor() {
         // yt-dlp, carry odd characters, or collide).
         val sanitizedTemplate = FilenameSanitizer.sanitize("${request.downloadId}.%(ext)s")
         val outputPath = "${request.outputDir}/$sanitizedTemplate"
-
-        return YoutubeDLRequest(request.url).apply {
-            if (DownloadFormat.isAudioOnly(request.formatId)) {
-                addOption("-f", "bestaudio/best")
-                addOption("--extract-audio")
-                addOption("--audio-format", "mp3")
-                addOption("--audio-quality", "0")
-            } else {
-                addOption("-f", request.formatId)
-                addOption("--merge-output-format", "mp4")
-            }
-            addOption("-o", outputPath)
-            addOption("--concurrent-fragments", CONCURRENT_FRAGMENTS)
-            addOption("--socket-timeout", SOCKET_TIMEOUT_SECS)
-            addOption("--retries", RETRIES)
-            addOption("--retry-sleep", RETRY_SLEEP_SECS)
-            addOption("--no-part")          // write directly; easier to resume
-            if (resume) {
-                addOption("--continue")
-            }
-        }
+        val authArgs = youtubeAuthManager.authArgsFor(request.url)
+        return DownloadRequestBuilder.buildDownload(
+            url = request.url,
+            formatId = request.formatId,
+            outputPath = outputPath,
+            resume = resume,
+            authArgs = authArgs,
+        )
     }
 }

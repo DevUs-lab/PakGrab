@@ -221,6 +221,46 @@ cut into the stem as negative space. Flat, no text, original.
     pre-existing lint errors (API-26 channel guard, theme flow in composition,
     Scaffold inner padding). Connected-test rerun pending because the owner's
     phone is not attached.
+  - Android YouTube failure job done (2026-12-29): investigated the reported
+    Android error (HTTP 429 warning → "YouTube said: ERROR - Precondition check
+    failed" → HTTP 400). Root causes: `youtubedl-android 0.16.0` bundled the
+    outdated yt-dlp 2024.04.09 on Python 3.8 with no bundled JavaScript runtime,
+    the request passed no YouTube cookies, and download options retried
+    aggressively (`--retries 10` plus extractor defaults) with no
+    `--extractor-retries 0`. Upgraded `library` and `ffmpeg` to `0.18.1`
+    (bundles yt-dlp 2025.11.12, Python 3.12, `yt_dlp_ejs` and `libqjs.so`);
+    verified from the 0.18.1 AAR/metadata that the library exposes the same
+    request API and auto-adds `--js-runtimes quickjs:<libqjs path>` and
+    `--ffmpeg-location` to every request, and the built debug APK contains
+    `libqjs.so` for all four ABIs. Extracted `DownloadRequestBuilder` (pure,
+    unit-tested): download/resume now use `--retries 3`,
+    `--fragment-retries 3`, `--extractor-retries 0`, `--retry-sleep 5` (no
+    aggressive retries after 429); info requests use `--extractor-retries 0`
+    and the same conservative timeout/retry. Added Android-appropriate
+    authentication: Settings → YouTube Authentication lets the user import a
+    Netscape-format `cookies.txt` through the Storage Access Framework
+    (`OpenDocument`), validates it, stores it only in
+    `noBackupFilesDir/auth/cookies.txt` (private, excluded from cloud backup)
+    with atomic replace/owner-only permissions, shows status without cookie
+    values, and supports removal (deletes the file). `DownloadEngine` and
+    `VideoInfoFetcher` pass `--cookies <private path>` only for YouTube hosts
+    (`youtube.com`, `*.youtube.com`, `youtu.be`, `youtube-nocookie.com`),
+    never for other sites; Android does not attempt desktop browser extraction.
+    Added `SecretRedactor` for `Cookie:` headers, Netscape lines and named
+    YouTube cookie pairs in logs/errors/UI/copy-log, and sanitized worker
+    errors/logcat so cookie values cannot be stored or logged. Added distinct
+    error handling/messages for sign-in required, invalid/expired cookies,
+    HTTP 429, HTTP 400 and YouTube precondition failure (with update/cookie/
+    wait guidance), keeping the existing VPN/DRM sentinels. Unit tests added
+    for cookie host scoping/import-reject-remove/status, redaction, request
+    options, and error classification. Verified: Android
+    `testDebugUnitTest` (110 tests, 0 failures), `assembleDebug` and
+    `lintDebug` pass; debug APK built at
+    `android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (plus other
+    ABIs/universal). No Android device is attached in this environment, so an
+    actual YouTube metadata fetch/download and an authenticated session were
+    NOT tested on a phone; connected tests/device verification remain pending.
+    No release tag or publish.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename

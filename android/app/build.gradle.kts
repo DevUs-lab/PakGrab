@@ -95,9 +95,11 @@ dependencies {
     // Coil
     implementation("io.coil-kt:coil-compose:2.7.0")
 
-    // youtubedl-android
-    implementation("io.github.junkfood02.youtubedl-android:library:0.16.0")
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.16.0")
+    // youtubedl-android 0.18.1 bundles yt-dlp 2025.11.12, Python 3.12,
+    // yt_dlp_ejs and QuickJS (the library auto-adds --js-runtimes quickjs:<path>
+    // and --ffmpeg-location to every request).
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

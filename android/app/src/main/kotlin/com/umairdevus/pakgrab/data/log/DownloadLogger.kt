@@ -17,7 +17,8 @@ import javax.inject.Singleton
  * `<filesDir>/logs/downloads.jsonl`.
  *
  * Any query parameter whose name is `oauth_token`, `access_token`, or `token`
- * is stripped from URLs before they are written to disk.
+ * is stripped from URLs before they are written to disk, and cookie values
+ * are removed by [SecretRedactor].
  */
 @Singleton
 class DownloadLogger @Inject constructor(
@@ -49,9 +50,9 @@ class DownloadLogger @Inject constructor(
         val entry = JSONObject().apply {
             put("id", downloadId)
             put("event", event)
-            put("url", stripSensitiveParams(url))
+            put("url", SecretRedactor.redact(stripSensitiveParams(url)))
             put("ts", dateFormat.format(Date()))
-            if (message != null) put("message", message)
+            if (message != null) put("message", SecretRedactor.redact(message))
         }
         logFile.appendText(entry.toString() + "\n", Charsets.UTF_8)
     }

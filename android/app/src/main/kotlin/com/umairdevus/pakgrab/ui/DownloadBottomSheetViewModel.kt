@@ -5,10 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.umairdevus.pakgrab.data.engine.DownloadErrorMessages
 import com.umairdevus.pakgrab.data.engine.DownloadFormat
 import com.umairdevus.pakgrab.data.engine.VideoFormat
 import com.umairdevus.pakgrab.data.engine.VideoInfo
 import com.umairdevus.pakgrab.data.engine.VideoInfoFetcher
+import com.umairdevus.pakgrab.data.log.SecretRedactor
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 import com.umairdevus.pakgrab.data.settings.SettingsRepository
@@ -45,22 +47,20 @@ sealed interface SheetUiState {
 }
 
 /**
- * Returns the user-facing error string for [rawMessage].
+ * Returns the compatibility code or user-facing message for [rawMessage].
  *
- * Special cases per spec:
- * - 403 / blocked / geo → VPN hint.
- * - DRM / encrypted     → DRM hint.
+ * - 403 / blocked / geo → `"vpn_block"`.
+ * - DRM / encrypted     → `"drm_protected"`.
+ * - YouTube auth / HTTP 429 / HTTP 400 / precondition / cookies → distinct
+ *   plain-language messages.
+ * - Everything else     → the (redacted) original message.
  */
-fun friendlyErrorMessage(rawMessage: String): String {
-    val lower = rawMessage.lowercase()
-    return when {
-        lower.contains("403") || lower.contains("blocked") || lower.contains("geo") ->
-            "vpn_block"
-        lower.contains("drm") || lower.contains("encrypted") ->
-            "drm_protected"
-        else -> rawMessage
-    }
-}
+fun friendlyErrorMessage(rawMessage: String): String =
+    DownloadErrorMessages.code(SecretRedactor.redact(rawMessage))
+
+/** Full user-facing error text, resolving legacy sentinels and redacting secrets. */
+fun friendlyErrorUserMessage(rawMessage: String): String =
+    DownloadErrorMessages.userMessage(rawMessage)
 
 @HiltViewModel
 class DownloadBottomSheetViewModel @Inject constructor(
@@ -86,7 +86,11 @@ class DownloadBottomSheetViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { videoInfoFetcher.fetch(url) }
                 .onSuccess { info -> handleSuccess(info) }
-                .onFailure { t -> _uiState.value = SheetUiState.Error(t.message ?: "Unknown error") }
+                .onFailure { t ->
+                    _uiState.value = SheetUiState.Error(
+                        SecretRedactor.redact(t.message ?: "Unknown error"),
+                    )
+                }
         }
     }
 
