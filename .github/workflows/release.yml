@@ -224,13 +224,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; leaving it unchanged."
-            exit 0
+          DRAFT_STATE="$(gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null || true)"
+          if [ "$DRAFT_STATE" = "true" ]; then
+            echo "Draft release $TAG exists; uploading refreshed assets."
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" \
+              --draft \
+              --prerelease \
+              --title "PakGrab $TAG" \
+              --notes-file release-notes.md
+          elif [ "$DRAFT_STATE" = "false" ]; then
+            echo "Release $TAG is already published; leaving it unchanged."
+          else
+            gh release create "$TAG" release-assets/* \
+              --draft \
+              --prerelease \
+              --title "PakGrab $TAG" \
+              --notes-file release-notes.md \
+              --target "$GITHUB_SHA"
           fi
-          gh release create "$TAG" release-assets/* \
-            --draft \
-            --prerelease \
-            --title "PakGrab $TAG" \
-            --notes-file release-notes.md \
-            --target "$GITHUB_SHA"
