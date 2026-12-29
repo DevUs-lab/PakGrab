@@ -273,8 +273,14 @@ cut into the stem as negative space. Flat, no text, original.
     CI workflows enhanced (Android tests + debug APK, desktop tests + WiX + MSI
     and DEB/AppImage, extension verify + ZIPs), new release workflow builds all
     artifacts on `v*` tags and creates a draft pre-release with SHA-256 sums.
-  - Job 5.4 pending: tag v0.1.0, push, verify GitHub Actions release build and
-    draft pre-release, then owner testing and approval before publishing.
+  - Job 5.4 in progress: fixed CI failures found on the first v0.1.0 tag run
+    (gradlew and install scripts were committed without the executable bit;
+    Deno checksum URLs use `.sha256sum` and Windows reports checksums in
+    PowerShell format; tool sanity checks broke when piped into `head`/
+    `Select-Object -First 1`). Verified Android CI, Desktop CI (Linux DEB +
+    AppImage, Windows MSI) and extension jobs pass on main; the v0.1.0 tag was
+    moved to the fixed commit to rebuild the draft pre-release. Draft release
+    artifacts and owner testing still pending; publish only after approval.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.
