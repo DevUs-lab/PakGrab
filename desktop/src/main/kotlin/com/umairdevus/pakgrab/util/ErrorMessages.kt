@@ -4,6 +4,7 @@ enum class ErrorKind {
     YOUTUBE_AUTH_REQUIRED,
     RATE_LIMITED,
     BAD_REQUEST,
+    QUALITY_UNAVAILABLE,
     COOKIES_INVALID,
     BROWSER_PROFILE_UNAVAILABLE,
     BROWSER_DB_LOCKED,
@@ -50,6 +51,10 @@ object ErrorMessages {
             lower.contains("sign in to confirm") ||
                 lower.contains("use --cookies-from-browser or --cookies") ->
                 ErrorKind.YOUTUBE_AUTH_REQUIRED
+            lower.contains("requested format is not available") ||
+                lower.contains("requested format not available") ||
+                lower.contains("format is not available") ->
+                ErrorKind.QUALITY_UNAVAILABLE
             lower.contains("http error 429") || lower.contains("too many requests") ||
                 lower.contains("rate limit") || lower.contains("rate-limit") ->
                 ErrorKind.RATE_LIMITED
@@ -78,6 +83,8 @@ object ErrorMessages {
             "YouTube is rate-limiting requests (HTTP 429 Too Many Requests). Wait a few minutes before trying again and do not retry repeatedly. If you have not configured YouTube Authentication in Settings, add your own cookies first."
         ErrorKind.BAD_REQUEST ->
             "The site rejected the request (HTTP 400 Bad Request). Try updating yt-dlp or your YouTube cookies in Settings, then retry once."
+        ErrorKind.QUALITY_UNAVAILABLE ->
+            "The selected quality is not available for this video. Paste the link again and choose another quality or Best available."
         ErrorKind.COOKIES_INVALID ->
             "The saved YouTube cookies are invalid or expired. Import fresh cookies in Settings > YouTube Authentication or remove them, then sign in again in your browser."
         ErrorKind.BROWSER_PROFILE_UNAVAILABLE ->

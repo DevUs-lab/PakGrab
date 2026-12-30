@@ -62,6 +62,15 @@ class ErrorMessagesTest {
     }
 
     @Test
+    fun requestedQualityUnavailableHasClearMessage() {
+        val raw = "ERROR: [youtube] abc: Requested format is not available. Use --list-formats for a list of available formats"
+        assertEquals(ErrorKind.QUALITY_UNAVAILABLE, ErrorMessages.classify(raw))
+        val friendly = ErrorMessages.friendly(raw)
+        assertTrue(friendly.contains("selected quality is not available"))
+        assertTrue(friendly.contains("Best available"))
+    }
+
+    @Test
     fun authMessagesNeverContainCookieValues() {
         val raw = "Sign in to confirm you're not a bot. Cookie: SID=SECRET_VALUE"
         assertFalse(ErrorMessages.friendly(raw).contains("SECRET_VALUE"))

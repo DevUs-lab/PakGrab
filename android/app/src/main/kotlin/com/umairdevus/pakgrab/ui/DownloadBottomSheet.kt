@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import com.umairdevus.pakgrab.data.engine.VideoFormat
+import com.umairdevus.pakgrab.data.engine.VideoQualityOption
 
 /**
  * Full-featured bottom sheet for configuring and starting a download.
@@ -107,14 +107,13 @@ fun DownloadBottomSheet(
 
                 is SheetUiState.Loaded -> SheetLoadedContent(
                     state = state,
-                    onSelectFormat = { viewModel.selectFormat(it) },
+                    onSelectQuality = { viewModel.selectQuality(it) },
                     onToggleMp4 = { viewModel.setMp4(it) },
                     onPickFolder = {
                         folderPickerLauncher.launch(state.downloadFolderUri)
                     },
                     onDownload = {
-                        viewModel.startDownload()
-                        onDismiss()
+                        if (viewModel.startDownload()) onDismiss()
                     },
                 )
 
@@ -207,7 +206,7 @@ private fun SheetLoadingSkeleton() {
 @Composable
 private fun SheetLoadedContent(
     state: SheetUiState.Loaded,
-    onSelectFormat: (VideoFormat) -> Unit,
+    onSelectQuality: (VideoQualityOption) -> Unit,
     onToggleMp4: (Boolean) -> Unit,
     onPickFolder: () -> Unit,
     onDownload: () -> Unit,
@@ -287,14 +286,25 @@ private fun SheetLoadedContent(
             }
 
             // Quality dropdown — only shown for MP4 mode
-            if (state.isMp4 && state.videoFormats.isNotEmpty()) {
+            if (state.isMp4 && state.qualityOptions.isNotEmpty()) {
                 QualityDropdown(
-                    formats = state.videoFormats,
-                    selected = state.selectedFormat,
-                    onSelect = onSelectFormat,
+                    options = state.qualityOptions,
+                    selected = state.selectedQuality,
+                    onSelect = onSelectQuality,
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+
+        if (state.isMp4) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = state.selectedQuality.detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -331,7 +341,7 @@ private fun SheetLoadedContent(
         Button(
             onClick = onDownload,
             modifier = Modifier.fillMaxWidth(),
-            enabled = state.selectedFormat != null || !state.isMp4,
+            enabled = !state.isMp4 || state.qualityOptions.isNotEmpty(),
         ) {
             Text("Download")
         }
@@ -342,9 +352,9 @@ private fun SheetLoadedContent(
 
 @Composable
 private fun QualityDropdown(
-    formats: List<VideoFormat>,
-    selected: VideoFormat?,
-    onSelect: (VideoFormat) -> Unit,
+    options: List<VideoQualityOption>,
+    selected: VideoQualityOption,
+    onSelect: (VideoQualityOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -353,16 +363,17 @@ private fun QualityDropdown(
         OutlinedButton(
             onClick = { expanded = true },
             modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
-                text = selected?.resolution?.takeIf { it.isNotBlank() } ?: "Quality",
+                text = selected.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Icon(
                 imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = null,
+                contentDescription = "Choose quality",
             )
         }
 
@@ -370,19 +381,25 @@ private fun QualityDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            formats.forEach { format ->
+            options.forEach { option ->
                 DropdownMenuItem(
                     text = {
-                        val label = buildString {
-                            append(format.resolution.ifBlank { format.extension })
-                            if (format.filesize != null) {
-                                append(" (${formatFileSize(format.filesize)})")
+                        Column {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            if (option.detail.isNotBlank()) {
+                                Text(
+                                    text = option.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
-                        Text(label)
                     },
                     onClick = {
-                        onSelect(format)
+                        onSelect(option)
                         expanded = false
                     },
                 )

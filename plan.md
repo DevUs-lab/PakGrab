@@ -293,6 +293,23 @@ cut into the stem as negative space. Flat, no text, original.
     platforms. Needs a fresh cookies.txt exported from a signed-in browser to
     retest; no success is claimed for the authenticated path. No release tag or
     publish.
+  - Job 2.9 done (2026-12-30): video quality selection. Added
+    `data/engine/VideoQuality.kt`: builds `VideoQualityOption` entries from the
+    formats yt-dlp actually returned — "Best available" (`bv*+ba/b`) first,
+    then only the standard buckets present (2160p, 1440p, 1080p, 720p, 480p,
+    360p; 2160p/1440p included). Video-only formats get
+    `id+bestaudio/id/best` so yt-dlp/FFmpeg merges audio; progressive formats
+    keep their own id. Each option shows actual resolution, format and
+    approximate size ("1920x1080 · MP4 · ~238.4 MB"). Empty/audio-only format
+    lists fall back to one "Best available" option so downloading still works.
+    Sheet ViewModel/UI now use `qualityOptions`/`selectedQuality`, keep the
+    chosen quality when toggling MP3, and only enqueue a bucket that is still
+    available; yt-dlp "Requested format is not available" now maps to a clear
+    "selected quality is not available — choose another or Best available"
+    message. Unit tests added (`VideoQualityTest` 9 tests, error test);
+    `testDebugUnitTest` (121 tests, 0 failures), `assembleDebug` and
+    `lintDebug` pass. On-device UI verification of the new dropdown still
+    pending; no release tag or publish.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename
@@ -351,6 +368,22 @@ cut into the stem as negative space. Flat, no text, original.
     SHA-256, 270–300 MiB/s locally; on the owner's network a single-connection
     test-videos.co.uk download ran at ~61 KiB/s). Desktop `test` passes
     (83 tests, 0 failures). No release or tag published.
+  - Job 3.8 done (2026-12-30): desktop video quality selection. Added
+    `engine/VideoQuality.kt` (same standard buckets, "Best available" and
+    fallback; video-only formats become `id+bestaudio/id/best`, MP4 merges via
+    FFmpeg already wired in the engine; each option shows resolution, fps when
+    known, format and approximate size). Downloads screen now debounces link
+    changes (500 ms), fetches video info before download, shows a Quality
+    dropdown with only available options (or "Checking available qualities…" /
+    "Quality list unavailable — Best available will be used."), and passes the
+    chosen format selector plus fetched title/thumbnail to
+    `AppRuntime.submitUrl` → `DownloadController.enqueue`; MP3 still sends no
+    video format so audio extraction stays `ba/b`. Added clear error mapping
+    for "Requested format is not available". Added `VideoQualityTest` (9
+    tests) and error test; desktop `test` passes (93 tests, 0 failures).
+    Real UI click-through and a real multi-format site download with an
+    explicit quality were not tested here; the dropdown/info flow is covered
+    by unit tests and real yt-dlp args. No release or tag published.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
   - Job 4.1 done: MV3 extension with fixed public key/id, Shadow DOM Download
     button overlay on videos (all frames, fullscreen aware, no external

@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.FrameWindowScope
 import com.umairdevus.pakgrab.auth.YoutubeAuthService
+import com.umairdevus.pakgrab.engine.VideoQuality
+import com.umairdevus.pakgrab.engine.VideoQualityOption
 import com.umairdevus.pakgrab.model.BrowserKind
 import com.umairdevus.pakgrab.model.DownloadMode
 import com.umairdevus.pakgrab.model.DownloadRecord
@@ -58,9 +60,11 @@ import com.umairdevus.pakgrab.model.DownloadStatus
 import com.umairdevus.pakgrab.model.ThemeMode
 import com.umairdevus.pakgrab.model.YoutubeAuthMode
 import com.umairdevus.pakgrab.runtime.AppRuntime
+import com.umairdevus.pakgrab.util.ErrorKind
 import com.umairdevus.pakgrab.util.ErrorMessages
 import com.umairdevus.pakgrab.util.SecretRedactor
 import com.umairdevus.pakgrab.util.UrlValidator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -91,6 +95,12 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
     var mode by remember { mutableStateOf(DownloadMode.MP4) }
     var inputError by remember { mutableStateOf<String?>(null) }
     var clipboardSuggestion by remember { mutableStateOf<String?>(null) }
+    var infoLoading by remember { mutableStateOf(false) }
+    var infoError by remember { mutableStateOf<String?>(null) }
+    var qualityOptions by remember { mutableStateOf<List<VideoQualityOption>>(emptyList()) }
+    var selectedQuality by remember { mutableStateOf<VideoQualityOption?>(null) }
+    var fetchedTitle by remember { mutableStateOf<String?>(null) }
+    var fetchedThumbnail by remember { mutableStateOf<String?>(null) }
     val currentUrl by rememberUpdatedState(urlInput)
 
     // Drag and drop links from a browser onto the window.
@@ -141,6 +151,55 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
         }
     }
 
+    // Fetch formats before downloading so only actually available qualities
+    // are shown. If metadata cannot be loaded, the download still works with
+    // yt-dlp's sensible Best available default.
+    LaunchedEffect(urlInput) {
+        val raw = urlInput.trim()
+        infoLoading = false
+        infoError = null
+        qualityOptions = emptyList()
+        selectedQuality = null
+        fetchedTitle = null
+        fetchedThumbnail = null
+        if (raw.isBlank() || runCatching { UrlValidator.validate(raw) }.isFailure) {
+            return@LaunchedEffect
+        }
+        infoLoading = true
+        delay(500L)
+        val result = try {
+            Result.success(runtime.infoService.fetch(raw))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+        result.fold(
+            onSuccess = { info ->
+                val options = VideoQuality.options(info.formats)
+                qualityOptions = options
+                selectedQuality = options.first()
+                fetchedTitle = info.title.takeIf { it.isNotBlank() && it != "Untitled" }
+                fetchedThumbnail = info.thumbnailUrl
+                infoError = null
+                infoLoading = false
+            },
+            onFailure = { error ->
+                val safe = SecretRedactor.redact(error.message ?: "Could not load video info.")
+                val kind = ErrorMessages.classify(safe)
+                infoError = if (kind == ErrorKind.UNKNOWN) {
+                    "Quality list unavailable — Best available will be used."
+                } else {
+                    ErrorMessages.friendly(safe, runtime.hasActiveYoutubeAuth())
+                }
+                val fallback = VideoQuality.fallbackOption()
+                qualityOptions = listOf(fallback)
+                selectedQuality = fallback
+                infoLoading = false
+            },
+        )
+    }
+
     PakGrabTheme(shouldUseDarkTheme(settings.theme)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -175,8 +234,24 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
                                         clipboardSuggestion = null
                                     }
                                 },
+                                infoLoading = infoLoading,
+                                infoError = infoError,
+                                qualityOptions = qualityOptions,
+                                selectedQuality = selectedQuality,
+                                onSelectQuality = { selectedQuality = it },
                                 onDownload = {
-                                    val submitted = runtime.submitUrl(urlInput, mode)
+                                    val formatId = if (mode == DownloadMode.MP4) {
+                                        selectedQuality?.formatId
+                                    } else {
+                                        null
+                                    }
+                                    val submitted = runtime.submitUrl(
+                                        rawUrl = urlInput,
+                                        mode = mode,
+                                        formatId = formatId,
+                                        title = fetchedTitle,
+                                        thumbnailUrl = fetchedThumbnail,
+                                    )
                                     submitted.fold(
                                         onSuccess = {
                                             urlInput = ""
@@ -288,6 +363,11 @@ private fun DownloadsScreen(
     onUseClipboard: () -> Unit,
     onDismissClipboard: () -> Unit,
     onPaste: () -> Unit,
+    infoLoading: Boolean,
+    infoError: String?,
+    qualityOptions: List<VideoQualityOption>,
+    selectedQuality: VideoQualityOption?,
+    onSelectQuality: (VideoQualityOption) -> Unit,
     onDownload: () -> Unit,
 ) {
     val queue = remember(allRecords) {
@@ -325,6 +405,45 @@ private fun DownloadsScreen(
                     ModeButton("MP3", mode == DownloadMode.MP3) { onModeChange(DownloadMode.MP3) }
                     Button(onClick = onDownload, enabled = urlInput.isNotBlank()) {
                         Text("Download")
+                    }
+                }
+                if (mode == DownloadMode.MP4) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "Quality",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        when {
+                            infoLoading -> Text(
+                                text = "Checking available qualities…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            qualityOptions.isNotEmpty() -> DesktopQualityPicker(
+                                options = qualityOptions,
+                                selected = selectedQuality,
+                                onSelect = onSelectQuality,
+                            )
+                            else -> Text(
+                                text = "Best available will be selected automatically",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (infoError != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = infoError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 if (inputError != null) {
@@ -379,6 +498,52 @@ private fun DownloadsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DesktopQualityPicker(
+    options: List<VideoQualityOption>,
+    selected: VideoQualityOption?,
+    onSelect: (VideoQualityOption) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(selected?.label ?: VideoQuality.BEST_LABEL)
+            Text("  ▾")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                            if (option.detail.isNotBlank()) {
+                                Text(
+                                    text = option.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+    if (selected != null && selected.detail.isNotBlank()) {
+        Text(
+            text = selected.detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

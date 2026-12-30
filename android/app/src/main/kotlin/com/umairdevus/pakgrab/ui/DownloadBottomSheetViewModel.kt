@@ -7,9 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.umairdevus.pakgrab.data.engine.DownloadErrorMessages
 import com.umairdevus.pakgrab.data.engine.DownloadFormat
-import com.umairdevus.pakgrab.data.engine.VideoFormat
 import com.umairdevus.pakgrab.data.engine.VideoInfo
 import com.umairdevus.pakgrab.data.engine.VideoInfoFetcher
+import com.umairdevus.pakgrab.data.engine.VideoQuality
+import com.umairdevus.pakgrab.data.engine.VideoQualityOption
 import com.umairdevus.pakgrab.data.log.SecretRedactor
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
@@ -34,9 +35,9 @@ sealed interface SheetUiState {
     /** Video info is available and the user can configure the download. */
     data class Loaded(
         val info: VideoInfo,
-        /** Video formats sorted by resolution descending (highest first). */
-        val videoFormats: List<VideoFormat>,
-        val selectedFormat: VideoFormat?,
+        /** Available quality choices: Best available plus available standard buckets. */
+        val qualityOptions: List<VideoQualityOption>,
+        val selectedQuality: VideoQualityOption,
         /** true = MP4 (video), false = MP3 (audio-only). */
         val isMp4: Boolean,
         val downloadFolderUri: Uri?,
@@ -99,19 +100,21 @@ class DownloadBottomSheetViewModel @Inject constructor(
         if (currentUrl.isNotBlank()) loadVideoInfo(currentUrl)
     }
 
-    /** Update the selected video format in Loaded state. */
-    fun selectFormat(format: VideoFormat) {
+    /** Update the selected quality in Loaded state (must be one of the available options). */
+    fun selectQuality(option: VideoQualityOption) {
         _uiState.update { state ->
-            (state as? SheetUiState.Loaded)?.copy(selectedFormat = format) ?: state
+            if (state !is SheetUiState.Loaded) return@update state
+            if (state.qualityOptions.none { it.label == option.label && it.selector == option.selector }) {
+                return@update state
+            }
+            state.copy(selectedQuality = option)
         }
     }
 
-    /** Toggle between MP4 (video) and MP3 (audio-only). */
+    /** Toggle between MP4 (video) and MP3 (audio-only). Keeps the chosen quality. */
     fun setMp4(isMp4: Boolean) {
         _uiState.update { state ->
-            if (state !is SheetUiState.Loaded) return@update state
-            val selected = if (isMp4) state.videoFormats.firstOrNull() else null
-            state.copy(isMp4 = isMp4, selectedFormat = selected)
+            (state as? SheetUiState.Loaded)?.copy(isMp4 = isMp4) ?: state
         }
     }
 
@@ -139,8 +142,14 @@ class DownloadBottomSheetViewModel @Inject constructor(
     fun startDownload(): Boolean {
         val state = _uiState.value as? SheetUiState.Loaded ?: return false
         val format = if (state.isMp4) {
-            val selected = state.selectedFormat ?: return false
-            DownloadFormat.videoSelector(selected.formatId, selected.hasAudio)
+            val selected = state.selectedQuality
+            // Only select a quality that is still actually available.
+            if (selected.bucketHeight != null &&
+                VideoQuality.selectorForBucket(selected.bucketHeight, state.info.formats) == null
+            ) {
+                return false
+            }
+            selected.selector.ifBlank { VideoQuality.BEST_SELECTOR }
         } else {
             DownloadFormat.MP3
         }
@@ -171,24 +180,10 @@ class DownloadBottomSheetViewModel @Inject constructor(
     // -------------------------------------------------------------------------
 
     private suspend fun handleSuccess(info: VideoInfo) {
-        // Sort video formats: highest resolution first (parse height from "NxM" or "Mp").
-        // If the site report has no video formats, offer a "best" fallback so
-        // the Download button is not permanently disabled.
-        val sorted = info.formats
-            .filter { it.hasVideo }
-            .sortedByDescending { resolutionHeight(it.resolution) }
-            .ifEmpty {
-                listOf(
-                    VideoFormat(
-                        formatId = "best",
-                        extension = "mp4",
-                        resolution = "Best available",
-                        filesize = null,
-                        hasAudio = true,
-                        hasVideo = true,
-                    )
-                )
-            }
+        // Offer "Best available" plus only the standard quality buckets the
+        // site actually returned. If the report has no video formats, the
+        // fallback keeps the Download button usable with yt-dlp's best selector.
+        val options = VideoQuality.options(info.formats)
 
         // Restore previously chosen folder from settings.
         val folderStr = settingsRepository.downloadFolder.first()
@@ -196,20 +191,10 @@ class DownloadBottomSheetViewModel @Inject constructor(
 
         _uiState.value = SheetUiState.Loaded(
             info = info,
-            videoFormats = sorted,
-            selectedFormat = sorted.firstOrNull(),
+            qualityOptions = options,
+            selectedQuality = options.first(),
             isMp4 = true,
             downloadFolderUri = folderUri,
         )
-    }
-
-    /** Parse height pixels from strings like "1920x1080", "1080p", or "1080". */
-    private fun resolutionHeight(resolution: String): Int {
-        if (resolution.isBlank()) return 0
-        // "WxH" pattern
-        val x = resolution.indexOf('x', ignoreCase = true)
-        if (x >= 0) return resolution.substring(x + 1).trimEnd('p').toIntOrNull() ?: 0
-        // "Hp" or plain "H"
-        return resolution.trimEnd('p').toIntOrNull() ?: 0
     }
 }

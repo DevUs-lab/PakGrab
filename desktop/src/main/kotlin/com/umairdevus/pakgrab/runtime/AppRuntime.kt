@@ -60,8 +60,15 @@ class AppRuntime private constructor(
     val settings: StateFlow<AppSettings> get() = settingsStore.settings
     val records: StateFlow<List<DownloadRecord>> get() = store.records
 
-    fun submitUrl(rawUrl: String, mode: DownloadMode): Result<DownloadRecord> =
-        runCatching { controller.enqueue(rawUrl, mode) }
+    fun submitUrl(
+        rawUrl: String,
+        mode: DownloadMode,
+        formatId: String? = null,
+        title: String? = null,
+        thumbnailUrl: String? = null,
+    ): Result<DownloadRecord> = runCatching {
+        controller.enqueue(rawUrl, mode, formatId = formatId, title = title, thumbnailUrl = thumbnailUrl)
+    }
 
     fun autoUpdateYtDlp() {
         if (!settingsStore.current.autoUpdateYtDlp) return

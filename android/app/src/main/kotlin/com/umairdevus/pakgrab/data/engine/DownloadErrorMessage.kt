@@ -10,6 +10,7 @@ enum class DownloadErrorKind {
     PRECONDITION_FAILED,
     RATE_LIMITED,
     BAD_REQUEST,
+    QUALITY_UNAVAILABLE,
     UNKNOWN,
 }
 
@@ -32,6 +33,8 @@ object DownloadErrorMessages {
         "YouTube is rate-limiting requests (HTTP 429 Too Many Requests). Wait a few minutes before trying again and do not retry repeatedly. Adding your own YouTube cookies in Settings may reduce rate limits."
     const val MESSAGE_BAD_REQUEST =
         "YouTube rejected the request (HTTP 400 Bad Request). Update yt-dlp in Settings, import fresh YouTube cookies, and try again once."
+    const val MESSAGE_QUALITY_UNAVAILABLE =
+        "The selected quality is not available for this video. Open the link again and choose another quality or Best available."
 
     fun classify(raw: String): DownloadErrorKind {
         val lower = raw.lowercase().replace('’', '\'')
@@ -40,6 +43,10 @@ object DownloadErrorMessages {
                 DownloadErrorKind.VPN_OR_BLOCKED
             lower.contains("drm") || lower.contains("encrypted") ->
                 DownloadErrorKind.DRM_PROTECTED
+            lower.contains("requested format is not available") ||
+                lower.contains("requested format not available") ||
+                lower.contains("format is not available") ->
+                DownloadErrorKind.QUALITY_UNAVAILABLE
             // Rotated/expired cookies also produce the generic "Sign in to
             // confirm you're not a bot" line, so detect the cookie cause first.
             lower.contains("cookies are no longer valid") ||
@@ -82,6 +89,7 @@ object DownloadErrorMessages {
         DownloadErrorKind.PRECONDITION_FAILED -> MESSAGE_PRECONDITION
         DownloadErrorKind.RATE_LIMITED -> MESSAGE_RATE_LIMITED
         DownloadErrorKind.BAD_REQUEST -> MESSAGE_BAD_REQUEST
+        DownloadErrorKind.QUALITY_UNAVAILABLE -> MESSAGE_QUALITY_UNAVAILABLE
         DownloadErrorKind.UNKNOWN -> raw
     }
 

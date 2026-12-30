@@ -95,6 +95,15 @@ class DownloadErrorMessageTest {
     }
 
     @Test
+    fun requestedQualityUnavailableHasClearMessage() {
+        val raw = "ERROR: [youtube] abc: Requested format is not available. Use --list-formats for a list of available formats"
+        assertEquals(DownloadErrorKind.QUALITY_UNAVAILABLE, DownloadErrorMessages.classify(raw))
+        val message = DownloadErrorMessages.userMessage(raw)
+        assertTrue(message.contains("selected quality is not available"))
+        assertTrue(message.contains("Best available"))
+    }
+
+    @Test
     fun legacyMessagesKeepExistingSentinelsAndGenericFallback() {
         assertEquals("vpn_block", DownloadErrorMessages.code("HTTP Error 403: Forbidden"))
         assertEquals("drm_protected", DownloadErrorMessages.code("DRM encrypted stream"))
