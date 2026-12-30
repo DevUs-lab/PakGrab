@@ -359,8 +359,38 @@ cut into the stem as negative space. Flat, no text, original.
     paths, Windows/Linux native-host installers for Chrome, Chromium, Edge,
     Brave and Firefox (wrappers call `PakGrab --native-host`), Node tests +
     manifest/file verification script, extension CI updated.
-  - Note: live browser + installed desktop/native-host manual test still
-    needed on a real desktop; automated JS tests and packaging checks pass.
+  - Job 4.2 done (2026-12-30): overlay hardening. Page URL resolution moved to
+    `content_url.js` (unit-tested): top-level pages send their own URL,
+    same-origin iframes send the top page URL, cross-origin iframes use the
+    embedding page (`document.referrer`) when available and otherwise frame
+    URL. Added webkit/moz fullscreen handling, SPA `popstate`/`hashchange`
+    rescans, ResizeObserver repositioning, clean unobserve/remove for removed
+    videos, clearer error banners with install links, and a guard for
+    invalidated extension contexts. Added `tests/content.test.mjs` (fake DOM +
+    url resolver, 8 tests); total extension tests 15, all pass. Real-browser
+    check: Edge loaded the unpacked `dist/chrome` build against a local page
+    in headless mode and injected `#pakgrab-overlay-host` (hostPresent=true);
+    branded Chrome stable ignored `--load-extension` in headless mode so the
+    Chrome check still needs manual "Load unpacked"; Brave and Firefox are not
+    installed on this PC (manual load steps documented).
+  - Job 4.3 done (2026-12-30): separate browser packaging and native-host
+    tooling. `scripts/package.mjs` (`npm run package`) builds `dist/chrome`
+    (service_worker, no gecko keys) and `dist/firefox` (background.scripts,
+    gecko id, no Chrome key), and zips both; CI extension and release
+    workflows now use `npm run package`. `verify.mjs` checks permissions,
+    background entries, content script matches and that the manifest key
+    derives extension id `himefljaniiinhkedhbgeagiidmicoeh`. Fixed
+    `install-host.ps1` script-directory bug (`$PSScriptRoot` instead of
+    `$MyInvocation` inside the function), relative `-DesktopBinary` resolution
+    and registry default-value writes. Verified on this PC: installer
+    registered Chrome, Edge, Brave, Chromium and Firefox keys; direct Native
+    Messaging frame to `pakgrab-native-host.cmd` returned
+    `{"status":"not_running",...}` when the app was closed and
+    `{"status":"ok","message":"Sent to PakGrab."}` with the desktop app
+    running, and a local HTTP MP4 sent through the host completed in desktop
+    history (test record/file removed afterwards). Brave/Firefox live browser
+    tests and a fresh authenticated YouTube test remain pending. No release
+    tag or publish.
 - Android device smoke (2026-12-28): debug APK v0.1.0 (arm64-v8a) installed and
   launched on owner's Infinix X6837 (Android 13); no startup crash.
   connectedDebugAndroidTest first run: 9/20 passed; failures were the

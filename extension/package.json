@@ -7,8 +7,9 @@
     "test": "node --test tests/*.test.mjs",
     "verify": "node --test tests/*.test.mjs && node scripts/verify.mjs",
     "build": "npm run verify",
-    "zip:chrome": "node scripts/verify.mjs && mkdir -p dist && cd src && zip -r ../dist/pakgrab-extension-chrome.zip .",
-    "zip:firefox": "node scripts/verify.mjs && mkdir -p dist && cd src && zip -r ../dist/pakgrab-extension-firefox.zip ."
+    "package": "node scripts/verify.mjs && node scripts/package.mjs",
+    "zip:chrome": "npm run package",
+    "zip:firefox": "npm run package"
   },
   "devDependencies": {}
 }

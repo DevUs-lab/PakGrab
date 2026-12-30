@@ -11,13 +11,24 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# $PSScriptRoot is the folder containing this script (works even when the script
+# is called from another directory or through a function).
+$ScriptDir = $PSScriptRoot
+$RepoRoot = Join-Path $ScriptDir "..\.."
+
 function Find-DesktopBinary {
     param([string]$Provided)
-    if ($Provided -and (Test-Path -LiteralPath $Provided -PathType Leaf)) {
-        return (Resolve-Path -LiteralPath $Provided).Path
+    if ($Provided) {
+        $resolved = $Provided
+        if (-not (Test-Path -LiteralPath $resolved -PathType Leaf) -and -not [System.IO.Path]::IsPathRooted($resolved)) {
+            $fromScript = Join-Path $ScriptDir $resolved
+            if (Test-Path -LiteralPath $fromScript -PathType Leaf) { $resolved = $fromScript }
+        }
+        if (Test-Path -LiteralPath $resolved -PathType Leaf) {
+            return (Resolve-Path -LiteralPath $resolved).Path
+        }
     }
-    $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
-    $repoRoot = Join-Path $scriptDir "..\.."
+    $repoRoot = $RepoRoot
     $candidates = @(
         (Join-Path $repoRoot "desktop\build\bin\PakGrab.exe"),
         (Join-Path $repoRoot "desktop\build\compose\binaries\main\app\PakGrab\PakGrab.exe"),
@@ -72,7 +83,7 @@ $registrations = @(
 
 foreach ($reg in $registrations) {
     New-Item -Path $reg.Key -Force | Out-Null
-    Set-ItemProperty -Path $reg.Key -Name "(default)" -Value $manifestPath
+    Set-Item -Path $reg.Key -Value $manifestPath
     Write-Host "Registered for $($reg.Label): $($reg.Key)"
 }
 

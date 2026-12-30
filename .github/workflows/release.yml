@@ -169,10 +169,9 @@ jobs:
 
       - name: Package extensions
         run: |
-          mkdir -p dist release-assets
-          (cd src && zip -r ../dist/pakgrab-extension-chrome.zip .)
-          (cd src && zip -r ../dist/pakgrab-extension-firefox.zip .)
-          cp dist/*.zip release-assets/
+          npm run package
+          mkdir -p release-assets
+          cp dist/pakgrab-extension-chrome.zip dist/pakgrab-extension-firefox.zip release-assets/
           ls -la release-assets
 
       - name: Upload extension packages

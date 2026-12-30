@@ -20,16 +20,9 @@ jobs:
         working-directory: extension
         run: npm run verify
 
-      - name: Package for Chrome / Edge / Brave
-        run: |
-          mkdir -p extension/dist
-          cd extension/src
-          zip -r ../dist/pakgrab-extension-chrome.zip .
-
-      - name: Package for Firefox
-        run: |
-          cd extension/src
-          zip -r ../dist/pakgrab-extension-firefox.zip .
+      - name: Package for Chrome / Edge / Brave and Firefox
+        working-directory: extension
+        run: npm run package
 
       - name: Upload Chrome/Edge/Brave extension
         uses: actions/upload-artifact@v4

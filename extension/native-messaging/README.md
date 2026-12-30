@@ -30,7 +30,9 @@ The extension ID is fixed in `extension/src/manifest.json` (public `key`):
 The script writes `pakgrab-native-host.cmd` and the host manifest to
 `%LOCALAPPDATA%\PakGrab\NativeMessaging\` and registers it for all five
 browsers. Brave uses `HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts`.
-Restart the browser after running it.
+Restart the browser after running it. The script finds the desktop app next
+to an installed copy, in the local build output (`desktop\build\...`), or via
+`-DesktopBinary` (relative paths are also resolved from the script folder).
 
 ## Linux (Chrome, Chromium, Edge, Brave, Firefox)
 
@@ -48,16 +50,32 @@ The script writes a wrapper and manifests to `~/.config/*/NativeMessagingHosts`
 `~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts`) and
 `~/.mozilla/native-messaging-hosts`. Restart the browser after running it.
 
+## Package the extension
+
+From the `extension` folder run `npm run package` (or `npm run build`). It
+verifies the source, creates two separate builds and zips them:
+
+- `dist/chrome/` and `dist/pakgrab-extension-chrome.zip` — one shared build for
+  Chrome, Edge and Brave (`background.service_worker`).
+- `dist/firefox/` and `dist/pakgrab-extension-firefox.zip` — Firefox build
+  using an event page (`background.scripts`) and the Firefox add-on id.
+
 ## Load the extension
 
 - **Chrome / Edge / Brave:** open `chrome://extensions` (or `edge://extensions`,
   `brave://extensions`), enable **Developer mode**, choose **Load unpacked** and
-  select `extension/src` (or unzip `pakgrab-extension-chrome.zip` and select
-  that folder). With Brave Shields on or off the Download overlay still works
-  because the content script makes no external requests.
+  select the unzipped `dist/chrome` folder (or the `chrome` folder inside
+  `pakgrab-extension-chrome.zip`). With Brave Shields on or off the Download
+  overlay still works because the content script makes no external requests.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load
-  Temporary Add-on** and select `extension/src/manifest.json` (or unzip
-  `pakgrab-extension-firefox.zip`). Mozilla signing is a later step.
+  Temporary Add-on** and select the unzipped `dist/firefox/manifest.json` (or
+  `manifest.json` from `pakgrab-extension-firefox.zip`). Mozilla signing is a
+  later step.
+
+Restart the browser after running `install-host.ps1` / `install-host.sh` so
+the Native Messaging host registration is picked up. If the desktop app was
+installed somewhere else, pass `-DesktopBinary` (Windows) or the binary path
+(Linux) to the installer.
 
 ## Test the connection
 
