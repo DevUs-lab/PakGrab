@@ -2,6 +2,7 @@
 // Verifies the extension manifest, referenced files and JavaScript syntax.
 // No external dependencies; used by `npm run verify` and CI.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +66,43 @@ if (manifest.action?.default_popup) {
 for (const size of ['16', '32', '48', '128']) {
   const icon = manifest.icons?.[size];
   if (icon) requireFile(icon, `icon ${size}`);
+}
+
+// Native host installers whitelist this fixed extension id, so the manifest
+// key must keep deriving the same Chrome/Edge/Brave id.
+function extensionIdFromKey(base64Key) {
+  const digest = createHash('sha256').update(Buffer.from(base64Key, 'base64')).digest();
+  return [...digest.subarray(0, 16)]
+    .map((byte) => String.fromCharCode(97 + ((byte >> 4) & 0x0f), 97 + (byte & 0x0f)))
+    .join('');
+}
+if (manifest.key) {
+  const id = extensionIdFromKey(manifest.key);
+  if (id !== 'himefljaniiinhkedhbgeagiidmicoeh') {
+    fail(`manifest key derives extension id ${id}, expected himefljaniiinhkedhbgeagiidmicoeh`);
+  }
+} else {
+  fail('manifest key is required so Chrome/Edge/Brave keep a stable extension id');
+}
+const permissions = new Set(manifest.permissions || []);
+for (const permission of ['activeTab', 'nativeMessaging']) {
+  if (!permissions.has(permission)) fail(`missing required permission: ${permission}`);
+}
+if (manifest.background?.service_worker !== 'background.js') {
+  fail('background.service_worker must be background.js');
+}
+if (!manifest.background?.scripts?.includes('background.js')) {
+  fail('background.scripts must include background.js for the Firefox build');
+}
+if (manifest.browser_specific_settings?.gecko?.id !== 'pakgrab@umairdevus.com') {
+  fail('browser_specific_settings.gecko.id must be pakgrab@umairdevus.com for Firefox');
+}
+const contentScript = (manifest.content_scripts || [])[0];
+if (!contentScript || !contentScript.js?.includes('content_url.js') || !contentScript.js?.includes('content.js')) {
+  fail('content_scripts must load content_url.js and content.js');
+}
+if (!contentScript.matches?.includes('http://*/*') || !contentScript.matches?.includes('https://*/*')) {
+  fail('content_scripts must run on http and https pages');
 }
 
 for (const script of scripts) {

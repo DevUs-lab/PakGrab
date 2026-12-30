@@ -24,6 +24,16 @@
   let scanTimer = undefined;
   let positionFrame = 0;
   let listenersAttached = false;
+  let resizeObserver = null;
+
+  function fullscreenElement() {
+    return (
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      null
+    );
+  }
 
   const STYLE_TEXT = `
     :host { all: initial; }
@@ -64,7 +74,7 @@
   `;
 
   function overlayParent() {
-    const fullscreen = document.fullscreenElement;
+    const fullscreen = fullscreenElement();
     if (fullscreen && fullscreen.tagName !== 'VIDEO') return fullscreen;
     return document.documentElement;
   }
@@ -108,10 +118,18 @@
       listenersAttached = true;
       window.addEventListener('scroll', schedulePositionUpdate, { capture: true, passive: true });
       window.addEventListener('resize', schedulePositionUpdate, { passive: true });
-      document.addEventListener('fullscreenchange', () => {
+      window.addEventListener('popstate', scheduleScan);
+      window.addEventListener('hashchange', scheduleScan);
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(schedulePositionUpdate);
+      }
+      const onFullscreenChange = () => {
         attachHost();
         schedulePositionUpdate();
-      });
+      };
+      document.addEventListener('fullscreenchange', onFullscreenChange);
+      document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+      document.addEventListener('mozfullscreenchange', onFullscreenChange);
     }
   }
 
@@ -171,12 +189,22 @@
     button.disabled = true;
     button.textContent = 'Sending\u2026';
 
+    const pageUrl = typeof pakgrabResolvePageUrl === 'function'
+      ? pakgrabResolvePageUrl(window, document)
+      : location.href;
+
     try {
-      chrome.runtime.sendMessage({ action: 'download', url: location.href }, (response) => {
-        const lastError = chrome.runtime.lastError;
+      if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+        throw new Error('Extension context unavailable');
+      }
+      chrome.runtime.sendMessage({ action: 'download', url: pageUrl }, (response) => {
+        const lastError = chrome.runtime && chrome.runtime.lastError;
         if (lastError || !response) {
           button.textContent = 'Get PakGrab';
-          showBanner('PakGrab desktop app was not found.', INSTALL_URL);
+          showBanner(
+            'PakGrab desktop app was not found. Install PakGrab and run the native host installer.',
+            INSTALL_URL,
+          );
           resetButton(entry);
           return;
         }
@@ -194,18 +222,25 @@
         }
         if (response.status === 'not_installed') {
           button.textContent = 'Get PakGrab';
-          showBanner('PakGrab desktop app was not found.', INSTALL_URL);
+          showBanner(
+            response.message || 'PakGrab desktop app was not found. Install it and run the native host installer.',
+            response.installUrl || INSTALL_URL,
+          );
           resetButton(entry);
           return;
         }
         button.textContent = 'Try again';
-        showBanner(response.message || 'Could not send this link to PakGrab.', null);
+        showBanner(
+          response.message || 'Could not send this link to PakGrab.',
+          response.installUrl || null,
+        );
         resetButton(entry);
       });
     } catch (_error) {
       // Extension was reloaded or context invalidated.
       button.textContent = 'Download';
       button.disabled = false;
+      showBanner('Reload this page and try again. If the problem continues, reload the PakGrab extension.', null);
     }
   }
 
@@ -227,6 +262,13 @@
     button.addEventListener('pointerdown', (event) => event.stopPropagation());
     buttonLayer.appendChild(button);
     entries.set(video, entry);
+    if (resizeObserver && typeof resizeObserver.observe === 'function') {
+      try {
+        resizeObserver.observe(video);
+      } catch (_error) {
+        // Ignore videos that cannot be observed.
+      }
+    }
     return entry;
   }
 
@@ -296,6 +338,13 @@
     for (const [video, entry] of entries) {
       if (!seen.has(video)) {
         if (entry.timer) clearTimeout(entry.timer);
+        if (resizeObserver && typeof resizeObserver.unobserve === 'function') {
+          try {
+            resizeObserver.unobserve(video);
+          } catch (_error) {
+            // Ignore videos that were already released.
+          }
+        }
         entry.button.remove();
         entries.delete(video);
       }
