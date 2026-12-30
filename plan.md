@@ -90,9 +90,12 @@ Native apps. These choices were proposed to the owner and put in the OpenCode pr
 - If the desktop app is missing, show an install link.
 
 ## 7. Speed
-- Concurrent fragment downloads.
+- Concurrent fragment downloads (desktop default 16, user-tunable 1–32 in
+  Settings; yt-dlp `--concurrent-fragments` plus `--http-chunk-size 10M` to
+  split single-file HTTP formats across connections and bypass per-connection
+  throttling).
 - Resume partial files.
-- Parallel downloads.
+- Parallel downloads (desktop user setting 1–5).
 
 ## 8. Reliability and VPN
 - Auto-update yt-dlp without an app update, and verify the download.
@@ -337,6 +340,17 @@ cut into the stem as negative space. Flat, no text, original.
     was available, so successful YouTube authentication/download has NOT been
     verified on a real account yet; cookies.txt fallback is covered by tests
     only. No release or tag published.
+  - Job 3.7 done (2026-12-30): desktop download speed. Added a persisted
+    `fragmentConnections` setting (default 16, clamped 1–32), Settings stepper
+    ("Parallel connections per download"), and `DownloadController` now passes
+    the setting to `EngineRequest.concurrentFragments` instead of a hard-coded
+    4. `YtDlpArguments` accepts 1–32 fragments (was 1–16) and adds
+    `--http-chunk-size 10M` so single-file HTTP formats are split across
+    connections (multi-connection chunking; verified with the bundled yt-dlp
+    against a local 20 MB file: full chunked download matched the source
+    SHA-256, 270–300 MiB/s locally; on the owner's network a single-connection
+    test-videos.co.uk download ran at ~61 KiB/s). Desktop `test` passes
+    (83 tests, 0 failures). No release or tag published.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
   - Job 4.1 done: MV3 extension with fixed public key/id, Shadow DOM Download
     button overlay on videos (all frames, fullscreen aware, no external

@@ -91,6 +91,7 @@ class StoresTest {
                 theme = ThemeMode.DARK,
                 downloadFolder = "/tmp/videos",
                 concurrentDownloads = 4,
+                fragmentConnections = 28,
                 clipboardDetection = false,
                 autoUpdateYtDlp = false,
                 ytDlpPath = "/opt/yt-dlp",
@@ -101,13 +102,18 @@ class StoresTest {
         assertEquals(ThemeMode.DARK, reloaded.theme)
         assertEquals("/tmp/videos", reloaded.downloadFolder)
         assertEquals(4, reloaded.concurrentDownloads)
+        assertEquals(28, reloaded.fragmentConnections)
         assertEquals(false, reloaded.clipboardDetection)
         assertEquals(false, reloaded.autoUpdateYtDlp)
         assertEquals("/opt/yt-dlp", reloaded.ytDlpPath)
         assertEquals(YoutubeAuth(YoutubeAuthMode.BROWSER, BrowserKind.EDGE, "Profile 1"), reloaded.youtubeAuth)
 
-        val clamped = SettingsStore(file).update { it.copy(concurrentDownloads = 99) }
+        val clamped = SettingsStore(file).update {
+            it.copy(concurrentDownloads = 99, fragmentConnections = 999)
+        }
         assertEquals(5, clamped.concurrentDownloads)
+        assertEquals(32, clamped.fragmentConnections)
+        assertEquals(1, SettingsStore(file).update { it.copy(fragmentConnections = 0) }.fragmentConnections)
     }
 
     @Test
@@ -117,6 +123,7 @@ class StoresTest {
         val settings = SettingsStore(file).current
         assertEquals(ThemeMode.DARK, settings.theme)
         assertEquals(YoutubeAuth(), settings.youtubeAuth)
+        assertEquals(16, settings.fragmentConnections)
     }
 
     @Test

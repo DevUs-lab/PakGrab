@@ -49,6 +49,7 @@ data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val downloadFolder: String = "",
     val concurrentDownloads: Int = 2,
+    val fragmentConnections: Int = 16,
     val clipboardDetection: Boolean = true,
     val autoUpdateYtDlp: Boolean = true,
     val notificationsEnabled: Boolean = true,

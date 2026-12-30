@@ -23,7 +23,10 @@ class SettingsStore(
     fun update(transform: (AppSettings) -> AppSettings): AppSettings {
         synchronized(lock) {
             val updated = transform(_settings.value).let {
-                it.copy(concurrentDownloads = it.concurrentDownloads.coerceIn(1, 5))
+                it.copy(
+                    concurrentDownloads = it.concurrentDownloads.coerceIn(1, 5),
+                    fragmentConnections = it.fragmentConnections.coerceIn(1, 32),
+                )
             }
             _settings.value = updated
             runCatching {

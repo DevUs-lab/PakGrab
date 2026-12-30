@@ -23,6 +23,7 @@ class YtDlpArgumentsTest {
         assertTrue(args.contains("--progress"))
         assertTrue(args.contains("--newline"))
         assertEquals("8", args[args.indexOf("--concurrent-fragments") + 1])
+        assertEquals(YtDlpArguments.HTTP_CHUNK_SIZE, args[args.indexOf("--http-chunk-size") + 1])
         assertEquals("0", args[args.indexOf("--extractor-retries") + 1])
         assertEquals("3", args[args.indexOf("--retries") + 1])
         assertEquals("/videos", args[args.indexOf("--paths") + 1])
@@ -45,7 +46,8 @@ class YtDlpArgumentsTest {
         assertEquals("mp3", args[args.indexOf("--audio-format") + 1])
         assertEquals("ba/b", args[args.indexOf("-f") + 1])
         assertFalse(args.contains("--merge-output-format"))
-        assertEquals("4", args[args.indexOf("--concurrent-fragments") + 1])
+        assertEquals("16", args[args.indexOf("--concurrent-fragments") + 1])
+        assertEquals("10M", args[args.indexOf("--http-chunk-size") + 1])
     }
 
     @Test
@@ -55,8 +57,10 @@ class YtDlpArgumentsTest {
             mode = DownloadMode.MP4,
             outputDir = "/out",
             concurrentFragments = 999,
+            httpChunkSize = "4M",
         )
-        assertEquals("16", args[args.indexOf("--concurrent-fragments") + 1])
+        assertEquals("32", args[args.indexOf("--concurrent-fragments") + 1])
+        assertEquals("4M", args[args.indexOf("--http-chunk-size") + 1])
         assertTrue(runCatching {
             YtDlpArguments.buildDownloadArgs("https://example.com/v", DownloadMode.MP4, "  ")
         }.isFailure)

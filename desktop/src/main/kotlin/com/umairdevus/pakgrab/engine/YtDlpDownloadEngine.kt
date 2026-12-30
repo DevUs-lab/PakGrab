@@ -18,7 +18,7 @@ data class EngineRequest(
     val mode: DownloadMode,
     val formatId: String? = null,
     val outputDir: File,
-    val concurrentFragments: Int = 4,
+    val concurrentFragments: Int = 16,
 )
 
 interface EngineListener {

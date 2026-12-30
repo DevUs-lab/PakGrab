@@ -42,6 +42,7 @@ object JsonCodec {
         put("theme", settings.theme.name)
         put("downloadFolder", settings.downloadFolder)
         put("concurrentDownloads", settings.concurrentDownloads)
+        put("fragmentConnections", settings.fragmentConnections)
         put("clipboardDetection", settings.clipboardDetection)
         put("autoUpdateYtDlp", settings.autoUpdateYtDlp)
         put("notificationsEnabled", settings.notificationsEnabled)
@@ -63,6 +64,8 @@ object JsonCodec {
                 downloadFolder = obj.str("downloadFolder") ?: defaults.downloadFolder,
                 concurrentDownloads = (obj.int("concurrentDownloads") ?: defaults.concurrentDownloads)
                     .coerceIn(1, 5),
+                fragmentConnections = (obj.int("fragmentConnections") ?: defaults.fragmentConnections)
+                    .coerceIn(1, 32),
                 clipboardDetection = obj.bool("clipboardDetection")
                     ?: defaults.clipboardDetection,
                 autoUpdateYtDlp = obj.bool("autoUpdateYtDlp") ?: defaults.autoUpdateYtDlp,

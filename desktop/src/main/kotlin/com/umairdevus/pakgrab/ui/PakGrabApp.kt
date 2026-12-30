@@ -704,6 +704,27 @@ private fun SettingsScreen(runtime: AppRuntime, settings: com.umairdevus.pakgrab
                 Text("at the same time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
+            Text("Parallel connections per download", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = {
+                    runtime.settingsStore.update {
+                        it.copy(fragmentConnections = (it.fragmentConnections - 1).coerceAtLeast(1))
+                    }
+                }) { Text("−") }
+                Text("${settings.fragmentConnections}", fontWeight = FontWeight.SemiBold)
+                OutlinedButton(onClick = {
+                    runtime.settingsStore.update {
+                        it.copy(fragmentConnections = (it.fragmentConnections + 1).coerceAtMost(32))
+                    }
+                }) { Text("+") }
+                Text(
+                    "1–32 · more can be faster",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             ToggleRow(
                 title = "Clipboard detection",
                 description = "Show a suggestion when a video link is copied.",

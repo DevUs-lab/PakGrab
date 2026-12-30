@@ -28,8 +28,9 @@ class RuntimeWiringTest {
             assertTrue(invalid.isFailure)
             assertTrue(runtime.records.value.isEmpty())
 
-            runtime.settingsStore.update { it.copy(concurrentDownloads = 99) }
+            runtime.settingsStore.update { it.copy(concurrentDownloads = 99, fragmentConnections = 999) }
             assertTrue(runtime.settings.value.concurrentDownloads == 5)
+            assertTrue(runtime.settings.value.fragmentConnections == 32)
             assertTrue(File(paths.root, "settings.json").exists())
         } finally {
             runtime.close()

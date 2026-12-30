@@ -10,6 +10,7 @@ import com.umairdevus.pakgrab.model.DownloadMode
 object YtDlpArguments {
 
     const val FILE_MARKER = "PAKGRAB_FILE:"
+    const val HTTP_CHUNK_SIZE = "10M"
 
     fun buildDownloadArgs(
         url: String,
@@ -17,20 +18,25 @@ object YtDlpArguments {
         outputDir: String,
         formatId: String? = null,
         ffmpegPath: String? = null,
-        concurrentFragments: Int = 4,
+        concurrentFragments: Int = 16,
+        httpChunkSize: String = HTTP_CHUNK_SIZE,
         retries: Int = 3,
         extractorRetries: Int = 0,
         socketTimeoutSeconds: Int = 15,
         authArgs: List<String> = emptyList(),
     ): List<String> {
         require(outputDir.isNotBlank()) { "Output folder is empty" }
-        val fragments = concurrentFragments.coerceIn(1, 16)
+        val fragments = concurrentFragments.coerceIn(1, 32)
         val args = mutableListOf(
             "--newline",
             "--no-color",
             "--progress",
             "--continue",
+            // Split single-file HTTP formats into chunks downloaded over
+            // several connections. This bypasses per-connection throttling
+            // (large speed-up on YouTube and similar sites).
             "--concurrent-fragments", fragments.toString(),
+            "--http-chunk-size", httpChunkSize,
             "--retries", retries.coerceAtLeast(0).toString(),
             "--fragment-retries", retries.coerceAtLeast(0).toString(),
             "--extractor-retries", extractorRetries.coerceAtLeast(0).toString(),

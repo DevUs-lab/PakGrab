@@ -233,7 +233,7 @@ class DownloadController(
             mode = record.mode,
             formatId = record.formatId,
             outputDir = outputDir,
-            concurrentFragments = 4,
+            concurrentFragments = settingsStore.current.fragmentConnections,
         )
         val listener = object : EngineListener {
             override fun onProgress(update: ProgressUpdate) {

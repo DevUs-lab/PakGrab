@@ -83,7 +83,7 @@ class DownloadControllerTest {
         assertEquals(DownloadMode.MP4, request.mode)
         assertEquals("137+140", request.formatId)
         assertEquals(f.defaultDir, request.outputDir)
-        assertEquals(4, request.concurrentFragments)
+        assertEquals(16, request.concurrentFragments)
 
         f.engine.emitProgress(record.id, ProgressUpdate(percent = 33.5, speedBytesPerSec = 2048, etaSeconds = 9))
         val progressed = f.store.get(record.id)!!
@@ -196,6 +196,14 @@ class DownloadControllerTest {
         f.settings.update { it.copy(downloadFolder = custom.absolutePath) }
         f.controller.enqueue("https://example.com/v", DownloadMode.MP4)
         assertEquals(custom, f.engine.requests.single().outputDir)
+    }
+
+    @Test
+    fun fragmentConnectionSettingIsPassedToEngine() {
+        val f = fixture()
+        f.settings.update { it.copy(fragmentConnections = 32) }
+        f.controller.enqueue("https://example.com/v", DownloadMode.MP4)
+        assertEquals(32, f.engine.requests.single().concurrentFragments)
     }
 
     @Test
