@@ -40,17 +40,20 @@ object DownloadErrorMessages {
                 DownloadErrorKind.VPN_OR_BLOCKED
             lower.contains("drm") || lower.contains("encrypted") ->
                 DownloadErrorKind.DRM_PROTECTED
-            lower.contains("sign in to confirm") ||
-                lower.contains("use --cookies") ||
-                lower.contains("--cookies-from-browser") ->
-                DownloadErrorKind.YOUTUBE_AUTH_REQUIRED
+            // Rotated/expired cookies also produce the generic "Sign in to
+            // confirm you're not a bot" line, so detect the cookie cause first.
             lower.contains("cookies are no longer valid") ||
+                lower.contains("cookies have likely been rotated") ||
                 lower.contains("does not look like a netscape format cookies file") ||
                 lower.contains("invalid cookies") ||
                 lower.contains("expired cookies") ||
                 lower.contains("cookie has expired") ||
                 (lower.contains("cookie") && (lower.contains("expired") || lower.contains("invalid"))) ->
                 DownloadErrorKind.COOKIES_INVALID
+            lower.contains("sign in to confirm") ||
+                lower.contains("use --cookies") ||
+                lower.contains("--cookies-from-browser") ->
+                DownloadErrorKind.YOUTUBE_AUTH_REQUIRED
             lower.contains("precondition check failed") ->
                 DownloadErrorKind.PRECONDITION_FAILED
             lower.contains("http error 429") ||

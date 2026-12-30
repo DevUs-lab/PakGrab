@@ -46,6 +46,21 @@ class DownloadErrorMessageTest {
     }
 
     @Test
+    fun rotatedCookiesMessageWinsOverGenericSignInLine() {
+        // Exact shape produced by yt-dlp when saved cookies are rotated. It
+        // contains both the cookie warning and the generic sign-in error.
+        val rotated = """
+            WARNING: [youtube] The provided YouTube account cookies are no longer valid. They have likely been rotated in the browser as a security measure.
+            WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+            ERROR: [youtube] kkp7it27kEw: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.
+        """.trimIndent()
+        assertEquals(DownloadErrorKind.COOKIES_INVALID, DownloadErrorMessages.classify(rotated))
+        val message = DownloadErrorMessages.userMessage(rotated)
+        assertTrue(message.contains("invalid or expired"))
+        assertTrue(message.contains("fresh cookies.txt"))
+    }
+
+    @Test
     fun combinedReportedFailureIsRecognisedAsPreconditionAndMentionsRetryGuidance() {
         assertEquals(
             DownloadErrorKind.PRECONDITION_FAILED,

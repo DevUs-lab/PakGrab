@@ -1,6 +1,8 @@
 package com.umairdevus.pakgrab.data.engine
 
+import android.util.Log
 import com.umairdevus.pakgrab.data.auth.YoutubeAuthManager
+import com.umairdevus.pakgrab.data.log.SecretRedactor
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,7 +33,17 @@ class VideoInfoFetcher @Inject constructor(
             url = url,
             authArgs = youtubeAuthManager.authArgsFor(url),
         )
-        val raw = YoutubeDL.getInstance().getInfo(request)
+        val raw = try {
+            YoutubeDL.getInstance().getInfo(request)
+        } catch (error: Exception) {
+            // The library puts yt-dlp stderr in the exception message. Redact
+            // any cookie values before writing a diagnostic line to logcat.
+            Log.w(
+                "VideoInfoFetcher",
+                "Metadata fetch failed: ${SecretRedactor.redact(error.message ?: error.javaClass.simpleName)}",
+            )
+            throw error
+        }
         mapToVideoInfo(raw)
     }
 

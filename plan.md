@@ -261,6 +261,35 @@ cut into the stem as negative space. Flat, no text, original.
     actual YouTube metadata fetch/download and an authenticated session were
     NOT tested on a phone; connected tests/device verification remain pending.
     No release tag or publish.
+  - Android YouTube auth device verification (2026-12-30, owner's Infinix X6837,
+    Android 13, arm64-v8a): fresh `assembleDebug` APK installed. On-device
+    yt-dlp verbose output confirmed the bundled engine is yt-dlp 2026.12.12 on
+    Python 3.12.11 with `yt_dlp_ejs 0.9.0` and QuickJS 2025-04-26 (working JS
+    challenge runtime), correcting the earlier Maven-summary note of
+    2025.11.12. Verified Settings → YouTube Authentication shows "Not
+    configured"; SAF import of a Netscape cookies.txt reported "Imported 20
+    cookies..." (and earlier 28 cookies from a 3745-byte file); `run-as`
+    confirmed `no_backup/auth/cookies.txt` in a `0700` directory with mode
+    `0600` (`-rw-------`), and "Remove authentication" deleted the file and
+    reset the status to "Not configured". Fixed a classification-order bug:
+    rotated-cookie warnings from yt-dlp also contain the generic "Sign in to
+    confirm" line, so Android now maps "cookies are no longer valid / rotated"
+    to `COOKIES_INVALID` and shows "The saved YouTube cookies are invalid or
+    expired. Import a fresh cookies.txt..." (verified on-device with a rotated
+    export; added unit test). Added redacted `VideoInfoFetcher` logcat
+    diagnostics so engine errors can be diagnosed without exposing cookie
+    values. Device tests: `testDebugUnitTest` (111 tests, 0 failures),
+    `assembleDebug` and `lintDebug` pass. Also shared a public direct-MP4 test
+    URL with PakGrab on the phone: metadata sheet loaded ("sample-5s", MP4/MP3,
+    Best available), and an actual download completed to
+    `/sdcard/Download/PakGrab/sample-5s.mp4` (2,848,208 bytes). Authenticated
+    YouTube metadata/download on the phone is STILL NOT VERIFIED: the owner's
+    exported YouTube cookies became rotated/invalid during testing (yt-dlp
+    reports "cookies are no longer valid / likely rotated" on both desktop and
+    Android), so YouTube returns sign-in-required before download on both
+    platforms. Needs a fresh cookies.txt exported from a signed-in browser to
+    retest; no success is claimed for the authenticated path. No release tag or
+    publish.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename
