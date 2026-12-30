@@ -72,13 +72,19 @@ object ErrorMessages {
         }
     }
 
-    fun friendly(raw: String, youtubeAuthConfigured: Boolean = false): String = when (classify(raw)) {
-        ErrorKind.YOUTUBE_AUTH_REQUIRED ->
-            if (youtubeAuthConfigured) {
+    fun friendly(
+        raw: String,
+        youtubeAuthConfigured: Boolean = false,
+        vpnActive: Boolean? = null,
+    ): String = when (classify(raw)) {
+        ErrorKind.YOUTUBE_AUTH_REQUIRED -> when {
+            youtubeAuthConfigured ->
                 "YouTube rejected the saved authentication. Your cookies may be expired or incomplete. Open Settings > YouTube Authentication to update them, or remove them and sign in again in your browser."
-            } else {
+            vpnActive == true ->
+                "YouTube is asking for a signed-in session (bot check). Your VPN appears to be active, which often triggers this. Try another VPN server or split tunneling to exclude PakGrab, or add fresh YouTube cookies in Settings > YouTube Authentication, then press Retry."
+            else ->
                 "YouTube requires a signed-in session for this video. Open Settings > YouTube Authentication to use cookies from Chrome, Edge or Brave, or import a cookies.txt file, then press Retry."
-            }
+        }
         ErrorKind.RATE_LIMITED ->
             "YouTube is rate-limiting requests (HTTP 429 Too Many Requests). Wait a few minutes before trying again and do not retry repeatedly. If you have not configured YouTube Authentication in Settings, add your own cookies first."
         ErrorKind.BAD_REQUEST ->
@@ -93,8 +99,11 @@ object ErrorMessages {
             "The browser cookie database is locked or could not be copied. Close Chrome/Edge/Brave completely, then retry or re-import your cookies, or import a cookies.txt file instead."
         ErrorKind.BROWSER_COOKIE_ERROR ->
             "The browser cookies could not be read (encryption or permissions). Export cookies.txt from your browser and import it in Settings > YouTube Authentication instead."
-        ErrorKind.VPN_OR_BLOCKED ->
-            "This site may be blocking your connection or VPN. Try another VPN server or use split tunneling to exclude PakGrab."
+        ErrorKind.VPN_OR_BLOCKED -> when (vpnActive) {
+            true -> "Your VPN appears to be active and this site blocked the connection. Try another VPN server or exclude PakGrab from the VPN (split tunneling)."
+            false -> "This site blocked the connection. Check your network and try again; if you use a VPN, try another VPN server or split tunneling to exclude PakGrab."
+            null -> "This site may be blocking your connection or VPN. Try another VPN server or use split tunneling to exclude PakGrab."
+        }
         ErrorKind.DRM_PROTECTED ->
             "This video is DRM-protected. PakGrab cannot download protected videos."
         ErrorKind.NETWORK ->

@@ -26,6 +26,7 @@ class YtDlpArgumentsTest {
         assertEquals(YtDlpArguments.HTTP_CHUNK_SIZE, args[args.indexOf("--http-chunk-size") + 1])
         assertEquals("0", args[args.indexOf("--extractor-retries") + 1])
         assertEquals("3", args[args.indexOf("--retries") + 1])
+        assertEquals("5", args[args.indexOf("--retry-sleep") + 1])
         assertEquals("/videos", args[args.indexOf("--paths") + 1])
         assertEquals("/tools/ffmpeg", args[args.indexOf("--ffmpeg-location") + 1])
         assertEquals("137+140", args[args.indexOf("-f") + 1])

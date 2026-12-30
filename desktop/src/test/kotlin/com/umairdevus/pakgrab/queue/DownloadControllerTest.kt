@@ -225,6 +225,17 @@ class DownloadControllerTest {
     }
 
     @Test
+    fun networkRegainedDoesNotAutoRetryVpnBlockedDownloads() {
+        val f = fixture()
+        val blocked = f.controller.enqueue("https://example.com/blocked", DownloadMode.MP4)
+        f.engine.exit(blocked.id, 1, "ERROR: HTTP Error 403: Forbidden")
+        val before = f.engine.requests.size
+        f.controller.onNetworkRegained()
+        assertEquals(DownloadStatus.FAILED, f.store.get(blocked.id)!!.status)
+        assertEquals(before, f.engine.requests.size)
+    }
+
+    @Test
     fun startupNormalizesInterruptedRecordsAndShutdownPausesActive() {
         val file = File(temp.root, "history.json")
         val first = fixture(storeFile = file)

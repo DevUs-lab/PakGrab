@@ -616,7 +616,7 @@ private fun DownloadCard(record: DownloadRecord, runtime: AppRuntime) {
             if (record.status == DownloadStatus.FAILED) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured),
+                    text = ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured, runtime.isVpnActive()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -647,7 +647,7 @@ private fun DownloadCard(record: DownloadRecord, runtime: AppRuntime) {
                         Button(onClick = { runtime.controller.retry(record.id) }) { Text("Retry") }
                         OutlinedButton(onClick = {
                             val log = buildString {
-                                appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured))
+                                appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured, runtime.isVpnActive()))
                                 appendLine("Link: ${UrlValidator.redactUrl(record.url)}")
                                 appendLine("Error: $safeError")
                                 append(runtime.logger.readFor(record.id).joinToString("\n"))
@@ -766,7 +766,7 @@ private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
             if (record.status == DownloadStatus.FAILED) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured),
+                    text = ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured, runtime.isVpnActive()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -789,7 +789,7 @@ private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
                 }
                 TextButton(onClick = {
                     val log = buildString {
-                        appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured))
+                        appendLine(ErrorMessages.friendly(record.errorMessage.orEmpty(), authConfigured, runtime.isVpnActive()))
                         appendLine("Link: ${UrlValidator.redactUrl(record.url)}")
                         appendLine("Error: $safeError")
                         append(runtime.logger.readFor(record.id).joinToString("\n"))

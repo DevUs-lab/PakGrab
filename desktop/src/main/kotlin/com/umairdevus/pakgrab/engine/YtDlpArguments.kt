@@ -11,6 +11,7 @@ object YtDlpArguments {
 
     const val FILE_MARKER = "PAKGRAB_FILE:"
     const val HTTP_CHUNK_SIZE = "10M"
+    const val RETRY_SLEEP_SECONDS = 5
 
     fun buildDownloadArgs(
         url: String,
@@ -40,6 +41,7 @@ object YtDlpArguments {
             "--retries", retries.coerceAtLeast(0).toString(),
             "--fragment-retries", retries.coerceAtLeast(0).toString(),
             "--extractor-retries", extractorRetries.coerceAtLeast(0).toString(),
+            "--retry-sleep", RETRY_SLEEP_SECONDS.toString(),
             "--socket-timeout", socketTimeoutSeconds.coerceAtLeast(1).toString(),
         )
         if (authArgs.isNotEmpty()) {

@@ -104,6 +104,43 @@ class DownloadErrorMessageTest {
     }
 
     @Test
+    fun networkFailuresGetPlainLanguageMessageAndKeepPartialFileGuidance() {
+        val raw = "ERROR: Unable to connect: connection timed out"
+        assertEquals(DownloadErrorKind.NETWORK, DownloadErrorMessages.classify(raw))
+        assertEquals(raw, DownloadErrorMessages.code(raw))
+        val message = DownloadErrorMessages.userMessage(raw)
+        assertTrue(message.contains("Network problem"))
+        assertTrue(message.contains("press Retry"))
+        assertTrue(message.contains("Partial files are kept"))
+    }
+
+    @Test
+    fun blockedMessageMentionsActiveVpnAndSplitTunnelingOnlyWhenVpnIsActive() {
+        val raw = "HTTP Error 403: Forbidden"
+        val active = DownloadErrorMessages.userMessage(raw, vpnActive = true)
+        assertTrue(active.contains("VPN appears to be active"))
+        assertTrue(active.contains("split tunneling"))
+        val inactive = DownloadErrorMessages.userMessage(raw, vpnActive = false)
+        assertTrue(inactive.contains("site blocked the connection"))
+        assertTrue(inactive.contains("if you are on a VPN"))
+        assertTrue(inactive.contains("split tunneling"))
+    }
+
+    @Test
+    fun youtubeBotCheckMentionsActiveVpnAndCookies() {
+        val raw =
+            "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication."
+        val active = DownloadErrorMessages.userMessage(raw, vpnActive = true)
+        assertTrue(active.contains("bot check"))
+        assertTrue(active.contains("VPN appears to be active"))
+        assertTrue(active.contains("split tunneling"))
+        assertTrue(active.contains("cookies.txt"))
+        val inactive = DownloadErrorMessages.userMessage(raw, vpnActive = false)
+        assertFalse(inactive.contains("VPN appears to be active"))
+        assertTrue(inactive.contains("YouTube Authentication"))
+    }
+
+    @Test
     fun legacyMessagesKeepExistingSentinelsAndGenericFallback() {
         assertEquals("vpn_block", DownloadErrorMessages.code("HTTP Error 403: Forbidden"))
         assertEquals("drm_protected", DownloadErrorMessages.code("DRM encrypted stream"))

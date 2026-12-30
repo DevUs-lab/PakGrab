@@ -310,6 +310,27 @@ cut into the stem as negative space. Flat, no text, original.
     `testDebugUnitTest` (121 tests, 0 failures), `assembleDebug` and
     `lintDebug` pass. On-device UI verification of the new dropdown still
     pending; no release tag or publish.
+  - Job 2.10 done (2026-12-30): Android VPN/network reliability. Added
+    `VpnStatus.isVpnActive(context)` (ConnectivityManager TRANSPORT_VPN) and
+    made blocked messages say when a VPN is active (change server or use split
+    tunneling) while non-VPN blocks use neutral advice. YouTube bot-check
+    errors also mention that an active VPN often triggers the check alongside
+    importing fresh cookies. Added `NETWORK` error classification/message
+    (timeouts, connection aborts, DNS/route failures) and the worker now keeps
+    the partial file and marks network failures PAUSED so the existing
+    connectivity callback can auto-resume when the network/VPN returns.
+    `DownloadBottomSheetViewModel` network helper still returns raw text for
+    compatibility; `friendlyErrorUserMessage` shows the plain-language message.
+    Tests: `DownloadErrorMessageTest` (network, VPN active/inactive, VPN bot
+    check); Android `testDebugUnitTest` (124 tests, 0 failures), `assembleDebug`
+    and `lintDebug` pass. Real-device diagnosis (owner's Infinix X6837): phone
+    had an active system VPN (`com.trm.tunnel`, tun0) and no imported
+    `no_backup/auth/cookies.txt`; sharing a YouTube link returned yt-dlp
+    "Sign in to confirm you're not a bot". On this PC, yt-dlp fetched the same
+    YouTube URL's title without cookies, so the phone VPN IP and missing cookies
+    are the trigger, not a code crash; PakGrab cannot bypass YouTube auth.
+    Enhanced VPN-aware message installed/retested on phone? To be verified
+    after installing the new debug APK. No release tag or publish.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename
@@ -384,6 +405,19 @@ cut into the stem as negative space. Flat, no text, original.
     Real UI click-through and a real multi-format site download with an
     explicit quality were not tested here; the dropdown/info flow is covered
     by unit tests and real yt-dlp args. No release or tag published.
+  - Job 3.9 done (2026-12-30): desktop VPN/network reliability. Added
+    `queue/VpnDetector.kt` (`VpnInterfaces` recognises common tun/tap/wg/utun/
+    Tailscale/NordLynx/OpenVPN/WireGuard/WARP names; `InterfaceVpnStateProvider`
+    checks up non-loopback adapters), exposed `AppRuntime.isVpnActive()`, and
+    made blocked messages distinguish active VPN (change server or split
+    tunneling), no VPN, and unknown state. YouTube bot-check messages include
+    the active-VPN hint and cookie guidance. Added `--retry-sleep 5` to
+    yt-dlp download args (matching the conservative Android retries) and kept
+    `onNetworkRegained()` auto-retry limited to `NETWORK` failures (VPN/DRM
+    failures are not retried blindly). Added `VpnDetectorTest`, error-message
+    tests and controller test; desktop `test` passes (98 tests, 0 failures).
+    Real VPN toggling was not tested on this PC; no-VPN local/YouTube probes
+    work as before. No release or tag published.
 - [ ] Phase 4: Browser extension (Chrome, Edge, Brave, Firefox)
   - Job 4.1 done: MV3 extension with fixed public key/id, Shadow DOM Download
     button overlay on videos (all frames, fullscreen aware, no external

@@ -60,8 +60,8 @@ fun friendlyErrorMessage(rawMessage: String): String =
     DownloadErrorMessages.code(SecretRedactor.redact(rawMessage))
 
 /** Full user-facing error text, resolving legacy sentinels and redacting secrets. */
-fun friendlyErrorUserMessage(rawMessage: String): String =
-    DownloadErrorMessages.userMessage(rawMessage)
+fun friendlyErrorUserMessage(rawMessage: String, vpnActive: Boolean? = null): String =
+    DownloadErrorMessages.userMessage(rawMessage, vpnActive)
 
 @HiltViewModel
 class DownloadBottomSheetViewModel @Inject constructor(

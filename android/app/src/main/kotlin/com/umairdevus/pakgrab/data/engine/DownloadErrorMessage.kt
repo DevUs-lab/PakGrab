@@ -11,6 +11,7 @@ enum class DownloadErrorKind {
     RATE_LIMITED,
     BAD_REQUEST,
     QUALITY_UNAVAILABLE,
+    NETWORK,
     UNKNOWN,
 }
 
@@ -22,9 +23,17 @@ enum class DownloadErrorKind {
 object DownloadErrorMessages {
 
     const val MESSAGE_VPN_BLOCK = "This site may be blocking your VPN. Try changing VPN server or use split tunneling to exclude PakGrab."
+    const val MESSAGE_VPN_ACTIVE =
+        "Your VPN appears to be active and this site blocked the connection. Try changing VPN server or use split tunneling to exclude PakGrab."
+    const val MESSAGE_BLOCKED =
+        "This site blocked the connection. Check your network and try again; if you are on a VPN, try another VPN server or split tunneling to exclude PakGrab."
+    const val MESSAGE_NETWORK =
+        "Network problem. Check your internet connection and press Retry. Partial files are kept so the download can resume."
     const val MESSAGE_DRM = "This video is DRM-protected. PakGrab cannot download it."
     const val MESSAGE_YOUTUBE_AUTH =
         "YouTube requires a signed-in session for this video. Open Settings → YouTube Authentication, import a Netscape cookies.txt exported from your own signed-in browser, then press Retry."
+    const val MESSAGE_YOUTUBE_AUTH_VPN =
+        "YouTube is asking for a signed-in session (bot check). Your VPN appears to be active, which often triggers this. Try another VPN server or split tunneling to exclude PakGrab, and/or import a fresh cookies.txt in Settings → YouTube Authentication, then press Retry."
     const val MESSAGE_COOKIES_INVALID =
         "The saved YouTube cookies are invalid or expired. Import a fresh cookies.txt in Settings → YouTube Authentication, then Retry."
     const val MESSAGE_PRECONDITION =
@@ -72,6 +81,12 @@ object DownloadErrorMessages {
                 lower.contains("400: bad request") ||
                 lower.contains("bad request") ->
                 DownloadErrorKind.BAD_REQUEST
+            lower.contains("timed out") || lower.contains("timeout") ||
+                lower.contains("unable to connect") || lower.contains("connection") ||
+                lower.contains("network") || lower.contains("name resolution") ||
+                lower.contains("temporary failure") || lower.contains("no route to host") ||
+                lower.contains("remote end closed connection") ->
+                DownloadErrorKind.NETWORK
             else -> DownloadErrorKind.UNKNOWN
         }
     }
@@ -90,16 +105,28 @@ object DownloadErrorMessages {
         DownloadErrorKind.RATE_LIMITED -> MESSAGE_RATE_LIMITED
         DownloadErrorKind.BAD_REQUEST -> MESSAGE_BAD_REQUEST
         DownloadErrorKind.QUALITY_UNAVAILABLE -> MESSAGE_QUALITY_UNAVAILABLE
+        DownloadErrorKind.NETWORK -> raw
         DownloadErrorKind.UNKNOWN -> raw
     }
 
-    /** Fully user-facing message, resolving the legacy sentinels and redacting secrets. */
-    fun userMessage(raw: String): String {
+    /**
+     * Fully user-facing message, resolving the legacy sentinels and redacting
+     * secrets. When [vpnActive] is true, blocked-connection messages say a VPN
+     * appears active and suggest another server or split tunneling.
+     */
+    fun userMessage(raw: String, vpnActive: Boolean? = null): String {
         val safe = SecretRedactor.redact(raw)
-        return when (val friendly = code(safe)) {
-            "vpn_block" -> MESSAGE_VPN_BLOCK
-            "drm_protected" -> MESSAGE_DRM
-            else -> friendly
+        return when (classify(safe)) {
+            DownloadErrorKind.VPN_OR_BLOCKED -> when (vpnActive) {
+                true -> MESSAGE_VPN_ACTIVE
+                false -> MESSAGE_BLOCKED
+                null -> MESSAGE_VPN_BLOCK
+            }
+            DownloadErrorKind.DRM_PROTECTED -> MESSAGE_DRM
+            DownloadErrorKind.NETWORK -> MESSAGE_NETWORK
+            DownloadErrorKind.YOUTUBE_AUTH_REQUIRED ->
+                if (vpnActive == true) MESSAGE_YOUTUBE_AUTH_VPN else MESSAGE_YOUTUBE_AUTH
+            else -> code(safe)
         }
     }
 }

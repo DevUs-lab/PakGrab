@@ -28,7 +28,9 @@ import com.umairdevus.pakgrab.notify.DesktopNotifier
 import com.umairdevus.pakgrab.notify.DownloadNotifier
 import com.umairdevus.pakgrab.notify.SystemTrayNotifier
 import com.umairdevus.pakgrab.queue.DownloadController
+import com.umairdevus.pakgrab.queue.InterfaceVpnStateProvider
 import com.umairdevus.pakgrab.queue.NetworkWatcher
+import com.umairdevus.pakgrab.queue.VpnStateProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +57,7 @@ class AppRuntime private constructor(
     private val watcher: NetworkWatcher,
     private val notifier: DesktopNotifier,
     private val scope: CoroutineScope,
+    private val vpnProvider: VpnStateProvider = InterfaceVpnStateProvider(),
 ) : AutoCloseable {
 
     val settings: StateFlow<AppSettings> get() = settingsStore.settings
@@ -77,6 +80,8 @@ class AppRuntime private constructor(
             updater.update()
         }
     }
+
+    fun isVpnActive(): Boolean = vpnProvider.isVpnActive()
 
     fun hasActiveYoutubeAuth(): Boolean {
         val auth = settingsStore.current.youtubeAuth

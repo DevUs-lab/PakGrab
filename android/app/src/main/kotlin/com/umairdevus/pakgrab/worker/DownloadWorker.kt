@@ -7,12 +7,14 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.umairdevus.pakgrab.data.engine.DownloadEngine
+import com.umairdevus.pakgrab.data.engine.DownloadErrorKind
 import com.umairdevus.pakgrab.data.engine.DownloadErrorMessages
 import com.umairdevus.pakgrab.data.engine.DownloadExporter
 import com.umairdevus.pakgrab.data.engine.DownloadFormat
 import com.umairdevus.pakgrab.data.engine.DownloadOutput
 import com.umairdevus.pakgrab.data.engine.DownloadRequest
 import com.umairdevus.pakgrab.data.engine.FilenameSanitizer
+import com.umairdevus.pakgrab.data.engine.VpnStatus
 import com.umairdevus.pakgrab.data.log.DownloadLogger
 import com.umairdevus.pakgrab.data.log.SecretRedactor
 import com.umairdevus.pakgrab.data.model.DownloadStatus
@@ -158,13 +160,23 @@ class DownloadWorker @AssistedInject constructor(
                     Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
                 }
                 else -> {
-                    val userMessage = DownloadErrorMessages.userMessage(rawMessage)
-                    repository.updateStatusWithError(downloadId, DownloadStatus.FAILED, userMessage)
-                    logger.log(downloadId, "FAILED", url, rawMessage)
-                    Result.failure(workDataOf(
-                        KEY_OUT_DOWNLOAD_ID to downloadId,
-                        KEY_OUT_ERROR to userMessage,
-                    ))
+                    val vpnActive = VpnStatus.isVpnActive(applicationContext)
+                    val userMessage = DownloadErrorMessages.userMessage(rawMessage, vpnActive)
+                    if (DownloadErrorMessages.classify(rawMessage) == DownloadErrorKind.NETWORK) {
+                        // Keep the partial file and mark PAUSED so the
+                        // connectivity callback can resume automatically when
+                        // the network (or VPN) comes back.
+                        repository.updateStatusWithError(downloadId, DownloadStatus.PAUSED, userMessage)
+                        logger.log(downloadId, "NETWORK_ERROR", url, rawMessage)
+                        Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
+                    } else {
+                        repository.updateStatusWithError(downloadId, DownloadStatus.FAILED, userMessage)
+                        logger.log(downloadId, "FAILED", url, rawMessage)
+                        Result.failure(workDataOf(
+                            KEY_OUT_DOWNLOAD_ID to downloadId,
+                            KEY_OUT_ERROR to userMessage,
+                        ))
+                    }
                 }
             }
         }

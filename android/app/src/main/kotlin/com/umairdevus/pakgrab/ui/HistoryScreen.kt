@@ -56,6 +56,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.umairdevus.pakgrab.data.engine.DownloadOutput
+import com.umairdevus.pakgrab.data.engine.VpnStatus
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import java.io.File
 /**
@@ -338,7 +339,7 @@ private fun HistoryDetailPane(
         record.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
             Spacer(Modifier.height(8.dp))
             Text(
-                text = friendlyErrorUserMessage(message),
+                text = friendlyErrorUserMessage(message, VpnStatus.isVpnActive(context)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )

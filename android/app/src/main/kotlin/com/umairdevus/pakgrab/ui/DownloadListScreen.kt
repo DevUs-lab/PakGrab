@@ -66,6 +66,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.umairdevus.pakgrab.data.engine.UrlValidator
+import com.umairdevus.pakgrab.data.engine.VpnStatus
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
 
@@ -432,7 +433,7 @@ private fun DownloadDetailPane(
         record.errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
             Spacer(Modifier.height(12.dp))
             Text(
-                text = friendlyErrorUserMessage(message),
+                text = friendlyErrorUserMessage(message, VpnStatus.isVpnActive(LocalContext.current)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )

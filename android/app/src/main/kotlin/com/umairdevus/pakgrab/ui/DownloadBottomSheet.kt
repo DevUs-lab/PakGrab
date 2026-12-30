@@ -59,6 +59,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.umairdevus.pakgrab.data.engine.VideoQualityOption
+import com.umairdevus.pakgrab.data.engine.VpnStatus
 
 /**
  * Full-featured bottom sheet for configuring and starting a download.
@@ -424,9 +425,10 @@ private fun SheetErrorContent(
     onRetry: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     val safeRawMessage = com.umairdevus.pakgrab.data.log.SecretRedactor.redact(rawMessage)
-    val userMessage: String = friendlyErrorUserMessage(safeRawMessage)
+    val userMessage: String = friendlyErrorUserMessage(safeRawMessage, VpnStatus.isVpnActive(context))
 
     Column(
         modifier = Modifier

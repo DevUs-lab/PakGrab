@@ -62,6 +62,31 @@ class ErrorMessagesTest {
     }
 
     @Test
+    fun blockedMessageMentionsActiveVpnAndSplitTunnelingOnlyWhenVpnIsActive() {
+        val raw = "HTTP Error 403: Forbidden"
+        val active = ErrorMessages.friendly(raw, vpnActive = true)
+        assertTrue(active.contains("VPN appears to be active"))
+        assertTrue(active.contains("split tunneling"))
+        val inactive = ErrorMessages.friendly(raw, vpnActive = false)
+        assertTrue(inactive.contains("site blocked the connection"))
+        assertTrue(inactive.contains("if you use a VPN"))
+        assertTrue(inactive.contains("split tunneling"))
+    }
+
+    @Test
+    fun youtubeBotCheckMentionsActiveVpnAndCookies() {
+        val raw = "Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication."
+        val active = ErrorMessages.friendly(raw, vpnActive = true)
+        assertTrue(active.contains("bot check"))
+        assertTrue(active.contains("VPN appears to be active"))
+        assertTrue(active.contains("split tunneling"))
+        assertTrue(active.contains("YouTube Authentication"))
+        val inactive = ErrorMessages.friendly(raw, vpnActive = false)
+        assertFalse(inactive.contains("VPN appears to be active"))
+        assertTrue(inactive.contains("Settings > YouTube Authentication"))
+    }
+
+    @Test
     fun requestedQualityUnavailableHasClearMessage() {
         val raw = "ERROR: [youtube] abc: Requested format is not available. Use --list-formats for a list of available formats"
         assertEquals(ErrorKind.QUALITY_UNAVAILABLE, ErrorMessages.classify(raw))
