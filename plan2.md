@@ -239,8 +239,11 @@ commit hash and test evidence to the log in section 7.
 - [x] B3 Extension context menus (+ Node tests + verify + package).
   (commit 0875332; extension tests 33 pass, `verify` OK, `package` builds
   both zips)
-- [ ] B4 Real-browser smoke (Edge/Chrome/Brave/Firefox whichever available);
-  record exact steps/results, mark pending if no browser.
+- [x] B4 Real-browser smoke (Edge/Chrome/Brave/Firefox whichever available);
+  record exact steps/results, mark pending if no browser. (Edge
+  159.0.4402.78 and Brave Chrome/159.0.8154.113 headless=new passed; details
+  in progress log; Chrome stable ignored `--load-extension`, Firefox not
+  installed)
 
 ### Phase C — Android universal links
 - [ ] C1 Android direct-file share path: detector + skip metadata fetch +
@@ -374,3 +377,33 @@ commit hash and test evidence to the log in section 7.
   on both events, link/media/page clicks and referrer rules, and invalid URLs,
   blob media, unknown ids and tab URL fallback. Extension tests 33 pass;
   `verify` OK; `package` builds both zips.
+- 2026-12-31: B4 done (real-browser smoke). Available browsers: Chrome
+  159.0.8154.113, Edge 159.0.4402.78, Brave (Chrome/159.0.8154.113); Firefox
+  not installed. Ran a temporary Node CDP script that launched each browser
+  with `--headless=new --user-data-dir=<temp> --load-extension=
+  extension/dist/chrome --disable-extensions-except=<same>` against a local
+  HTTP server (smoke page with a 640x360 `<video>` and a download link, plus
+  a 64 KiB zip). Note: Chrome stable now ignores `--load-extension` in this
+  mode (browser policy), so Chrome could not be smoke-tested this way; Edge
+  and Brave both passed:
+  - Popup `chrome-extension://himefljaniiinhkedhbgeagiidmicoeh/popup/
+    popup.html` loaded, title `PakGrab`, capture checkbox default checked,
+    explanation text present; toggling off wrote
+    `{captureDownloads:false}` and showed "Browser downloads will stay in
+    the browser.", toggling on wrote `{captureDownloads:true}`.
+  - Service worker `background.js` target loaded with permissions
+    `activeTab`, `nativeMessaging`, `downloads`, `storage`, `contextMenus`;
+    `chrome.downloads`/`storage`/`contextMenus` present;
+    `registerContextMenus()` ran with no `lastError`; 0
+    `Runtime.exceptionThrown` and no error/warning log entries.
+  - Content script overlay appeared on the local HTTP page ("Download"
+    button `display:block`); clicking it sent the page URL through the real
+    background + installed native host with the desktop app closed and showed
+    "Open PakGrab" plus the banner "Open the PakGrab desktop app, then try
+    again.".
+  - Clicking the browser download link while the desktop app was closed left
+    the browser copy intact: `smoke.zip` downloaded fully (65536 bytes) with
+    matching SHA-256, confirming capture does not cancel on `not_running`.
+  Still pending manual/real-app checks: successful capture cancel+erase with
+  the desktop app running (covered by mocked-chrome unit tests), native
+  context-menu click via GUI, and Firefox (not installed).
