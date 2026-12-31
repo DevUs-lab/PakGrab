@@ -67,7 +67,7 @@ import com.umairdevus.pakgrab.data.engine.VpnStatus
  * Shows three distinct states:
  * - **Loading**: animated shimmer skeleton — no blank white areas.
  * - **Loaded**: thumbnail, title, format selector, folder chip, download button.
- * - **Error**: plain-language message, "Copy log" and "Retry" buttons.
+ * - **Error**: plain-language message, "Copy log", "Retry" and "Download anyway" buttons.
  *
  * @param url       Validated URL passed from [ShareActivity] or [MainActivity].
  * @param onDismiss Called when the sheet is dismissed or after a download starts.
@@ -121,6 +121,9 @@ fun DownloadBottomSheet(
                 is SheetUiState.Error -> SheetErrorContent(
                     rawMessage = state.rawMessage,
                     onRetry = { viewModel.retry() },
+                    onDownloadAnyway = {
+                        if (viewModel.startDownloadWithFallback()) onDismiss()
+                    },
                 )
             }
         }
@@ -423,6 +426,7 @@ private fun QualityDropdown(
 private fun SheetErrorContent(
     rawMessage: String,
     onRetry: () -> Unit,
+    onDownloadAnyway: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -469,6 +473,13 @@ private fun SheetErrorContent(
                 Spacer(Modifier.width(6.dp))
                 Text("Retry")
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onDownloadAnyway,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Download anyway (Best available)")
         }
         Spacer(Modifier.height(8.dp))
     }

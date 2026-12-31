@@ -46,6 +46,7 @@ class DownloadEngine @Inject constructor(
         onProgress: ((Float, Long, String) -> Unit)? = null,
     ) = withContext(Dispatchers.IO) {
         UrlValidator.validate(request.url)
+        destroyStaleProcess(request.downloadId)
         val ytRequest = buildRequest(request, resume = false)
         YoutubeDL.getInstance().execute(
             ytRequest,
@@ -66,6 +67,7 @@ class DownloadEngine @Inject constructor(
         onProgress: ((Float, Long, String) -> Unit)? = null,
     ) = withContext(Dispatchers.IO) {
         UrlValidator.validate(request.url)
+        destroyStaleProcess(request.downloadId)
         val ytRequest = buildRequest(request, resume = true)
         YoutubeDL.getInstance().execute(
             ytRequest,
@@ -87,6 +89,16 @@ class DownloadEngine @Inject constructor(
     // -------------------------------------------------------------------------
     // Internal helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * youtubedl-android keeps a process map keyed by download id. If an earlier
+     * worker was stopped by WorkManager/OEM job scheduling, its process can
+     * still be registered and the next run fails with "Process ID already
+     * exists". Clear any stale entry before registering this run.
+     */
+    private fun destroyStaleProcess(downloadId: String) {
+        runCatching { YoutubeDL.getInstance().destroyProcessById(downloadId) }
+    }
 
     private fun buildRequest(request: DownloadRequest, resume: Boolean): YoutubeDLRequest {
         // Deterministic filename per download id: the worker can reliably find

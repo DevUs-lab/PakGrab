@@ -135,6 +135,32 @@ class DownloadBottomSheetViewModel @Inject constructor(
     }
 
     /**
+     * Start a best-quality video download when video info could not be loaded.
+     * Mirrors the desktop fallback so a metadata error (for example a YouTube
+     * bot check) does not block trying the download itself.
+     */
+    fun startDownloadWithFallback(): Boolean {
+        if (currentUrl.isBlank()) return false
+        val record = DownloadRecord(
+            id = UUID.randomUUID().toString(),
+            url = currentUrl,
+            title = "Video",
+            thumbnailUrl = null,
+            format = VideoQuality.BEST_SELECTOR,
+            filePath = "",
+            status = DownloadStatus.QUEUED,
+            progressPercent = 0,
+            speedBytesPerSec = 0L,
+            etaSeconds = null,
+            createdAt = System.currentTimeMillis(),
+            completedAt = null,
+            errorMessage = null,
+        )
+        downloadQueue.enqueueNew(record)
+        return true
+    }
+
+    /**
      * Start the download.  Creates a [DownloadRecord] and enqueues it.
      * Returns `true` if the download was enqueued, `false` if the state was
      * not Loaded (should not happen in practice).

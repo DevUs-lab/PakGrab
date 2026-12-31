@@ -329,8 +329,28 @@ cut into the stem as negative space. Flat, no text, original.
     "Sign in to confirm you're not a bot". On this PC, yt-dlp fetched the same
     YouTube URL's title without cookies, so the phone VPN IP and missing cookies
     are the trigger, not a code crash; PakGrab cannot bypass YouTube auth.
-    Enhanced VPN-aware message installed/retested on phone? To be verified
-    after installing the new debug APK. No release tag or publish.
+    Follow-up on-device (2026-12-31): the enhanced VPN-aware message was
+    installed and verified on the phone (shows the active-VPN bot-check text).
+    A real YouTube download on the phone completed with the active VPN
+    (362,030,757 bytes saved to `content://media/external_primary/downloads/1000049896`).
+    When YouTube returns the bot check, the same VPN can still block the
+    download intermittently; importing fresh cookies or changing VPN server
+    remains the legitimate fix. No release tag or publish.
+  - Job 2.11 done (2026-12-31): Android metadata-failure fallback and stale
+    engine process cleanup. The error sheet now offers "Download anyway
+    (Best available)" (matches the desktop fallback) so a YouTube bot-check
+    or other info error does not block trying the download with
+    `bv*+ba/b`. `DownloadEngine.start/resume` clears any stale youtubedl-android
+    process still registered for the download id before executing, fixing the
+    repeated "Process ID already exists" failure after WorkManager/OEM
+    cancellation; `DownloadWorker` now rethrows `CancellationException`
+    instead of treating worker cancellation as a failed download. Verified on
+    the phone: error sheet shows the new button, tapping it enqueues the
+    download, and after a job cancellation/resume the next attempt reaches
+    yt-dlp normally instead of failing with "Process ID already exists"
+    (YouTube itself still returned its bot check on that attempt). Android
+    `testDebugUnitTest` (124 tests, 0 failures), `assembleDebug` and
+    `lintDebug` pass. No release tag or publish.
 
 - [ ] Phase 3: Desktop app (Windows, Linux)
   - Job 3.1 done: desktop Gradle wrapper, dependencies, models, URL/filename

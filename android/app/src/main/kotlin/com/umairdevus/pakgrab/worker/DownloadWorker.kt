@@ -23,6 +23,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 
 /**
  * WorkManager worker that drives a single yt-dlp download to completion.
@@ -143,6 +144,9 @@ class DownloadWorker @AssistedInject constructor(
             logger.log(downloadId, "COMPLETED", url, filePath.takeIf { it.isNotBlank() })
 
             Result.success(workDataOf(KEY_OUT_DOWNLOAD_ID to downloadId))
+        } catch (ex: CancellationException) {
+            // Worker was stopped/cancelled by WorkManager; keep the record for retry.
+            throw ex
         } catch (ex: Exception) {
             // Never log the raw exception: yt-dlp stderr could contain cookie
             // values or tokens. Redact before logging, storing or notifying.
