@@ -225,8 +225,8 @@ committed and pushed. Add the commit hash and test evidence to the progress
 log below.
 
 ### Phase 1 — Plan
-- [ ] 1.1 Write `plan2.md` with all requirements, scope, design and the
-  work loop; commit and push.
+- [x] 1.1 Write `plan2.md` with all requirements, scope, design and the
+  work loop; commit and push. (commit 07c224a)
 
 ### Phase 2 — Desktop direct HTTP engine (IDM core)
 - [ ] 2.1 Direct-file detection + filename resolution core (`DirectFileDetector`,
@@ -281,6 +281,6 @@ log below.
 
 ## 7. Progress log
 
-- 2026-12-31: `plan2.md` created. Baseline checked before starting: desktop
-  `gradlew test` passes, extension `npm test` (15 tests) + `npm run verify`
-  pass. Owner's phone is attached via adb.
+- 2026-12-31: `plan2.md` created and pushed (07c224a). Baseline checked
+  before starting: desktop `gradlew test` passes, extension `npm test`
+  (15 tests) + `npm run verify` pass. Owner's phone is attached via adb.
