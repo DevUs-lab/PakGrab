@@ -212,10 +212,12 @@ commit hash and test evidence to the log in section 7.
 - [x] A1 `DirectFileDetector` + `DirectFileName` (+ unit tests). (commit
   75184c2; `DirectFileDetectorTest` 3 + `DirectFileNameTest` 4 pass; full
   desktop suite 105 tests, 0 failures)
-- [ ] A2 `DirectHttpDownloadEngine` segmented/resumable/retried engine
-  (+ local-HTTP-server tests covering all cases in 5.5).
-- [ ] A3 `DownloadMode.FILE`, `RoutingDownloadEngine`, `EngineRequest` new
-  fields, JSON/controller/AppRuntime wiring, back-compat (+ tests).
+- [x] A2 `DirectHttpDownloadEngine` segmented/resumable/retried engine
+  (+ local-HTTP-server tests covering all cases in 5.5). (commit 2811db1;
+  also added optional `referrer`/`suggestedFilename`/`speedLimitBytesPerSec`
+  fields to `EngineRequest` here; full desktop suite 122 tests, 0 failures)
+- [ ] A3 `DownloadMode.FILE`, `RoutingDownloadEngine`, JSON/controller/
+  AppRuntime wiring, back-compat (+ tests).
 - [ ] A4 Desktop UI: File mode + auto-detect direct links (skip info fetch,
   file card) (+ tests/build).
 - [ ] A5 Desktop speed limiter setting (persist, UI, yt-dlp `--limit-rate`,
@@ -262,3 +264,18 @@ commit hash and test evidence to the log in section 7.
   reserved names, unique ` (n)` target avoiding existing files and
   `.pakgrab-part`/`.pakgrab-part.json`). Tests: desktop full suite 105
   tests, 0 failures.
+- 2026-12-31: A2 done (commit 2811db1). Added `DirectHttpDownloadEngine`
+  (Range probe with 416/empty-file fallback, segmented parallel Range
+  downloads with per-segment retry/backoff, `.pakgrab-part` +
+  `.pakgrab-part.json` resume with ETag/Last-Modified/size validation and
+  fresh restart on change, no-range single-stream fallback, HTML-page
+  rejection, Content-Disposition/suggested/URL naming with no-overwrite
+  unique targets, referrer header, global speed throttle, progress/speed/ETA,
+  VPN-aware 403 / 404 / 429 / 5xx messages, network errors classified as
+  NETWORK). Added `LocalTestServer` (JDK HttpServer, ranges/no-range/status
+  injection/connection reset/slow chunks/concurrency tracking) and 17
+  engine tests (parallel ranges + content, no-range fallback, pause + resume
+  with less data served, ETag-change restart, 403/404/429, Content-
+  Disposition name, no overwrite, HTML rejection, empty file, throttle,
+  connection reset retry, 500 range retry, network error, referrer +
+  suggested name, segment planner). Full desktop suite 122 tests, 0 failures.
