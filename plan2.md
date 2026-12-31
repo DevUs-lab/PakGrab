@@ -209,7 +209,9 @@ Mark `[x]` only after implementation + tests pass + commit + push. Add the
 commit hash and test evidence to the log in section 7.
 
 ### Phase A — Desktop direct HTTP engine
-- [ ] A1 `DirectFileDetector` + `DirectFileName` (+ unit tests).
+- [x] A1 `DirectFileDetector` + `DirectFileName` (+ unit tests). (commit
+  75184c2; `DirectFileDetectorTest` 3 + `DirectFileNameTest` 4 pass; full
+  desktop suite 105 tests, 0 failures)
 - [ ] A2 `DirectHttpDownloadEngine` segmented/resumable/retried engine
   (+ local-HTTP-server tests covering all cases in 5.5).
 - [ ] A3 `DownloadMode.FILE`, `RoutingDownloadEngine`, `EngineRequest` new
@@ -249,7 +251,14 @@ commit hash and test evidence to the log in section 7.
 ## 7. Progress log
 
 - 2026-12-31: `plan.md` and `plan2.md` rewritten cleanly at the owner's
-  request. Draft files from the earlier attempt were deleted; Plan 2 work
-  restarts from zero at job A1. Baseline before restart: desktop
-  `gradlew test` passes, extension `npm test` (15) + `verify` pass; owner's
-  phone attached via adb.
+  request (commit 76f8fde). Draft files from the earlier attempt were
+  deleted; Plan 2 work restarted from zero at job A1. Baseline before
+  restart: desktop `gradlew test` passes, extension `npm test` (15) +
+  `verify` pass; owner's phone attached via adb.
+- 2026-12-31: A1 done (commit 75184c2). Added `DirectFileDetector` (URL
+  path extension classification, decoded filename extraction) and
+  `DirectFileName` (Content-Disposition RFC 5987/plain parsing, priority
+  header > suggested > URL > fallback, path stripping, sanitizer, Windows
+  reserved names, unique ` (n)` target avoiding existing files and
+  `.pakgrab-part`/`.pakgrab-part.json`). Tests: desktop full suite 105
+  tests, 0 failures.
