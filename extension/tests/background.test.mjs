@@ -20,6 +20,11 @@ function loadBackground({
   const tabsCreated = [];
   const downloadCreatedListeners = [];
   const downloadChangedListeners = [];
+  const installedListeners = [];
+  const startupListeners = [];
+  const menuClickListeners = [];
+  const menuCreateCalls = [];
+  const menuRemoveAllCalls = [];
   const cancelled = [];
   const erased = [];
   const storageData = { ...storage };
@@ -29,6 +34,8 @@ function loadBackground({
       id: 'test-extension-id',
       lastError: null,
       onMessage: { addListener: (fn) => listeners.push(fn) },
+      onInstalled: { addListener: (fn) => installedListeners.push(fn) },
+      onStartup: { addListener: (fn) => startupListeners.push(fn) },
       getManifest: () => ({ version: '0.1.0' }),
       sendNativeMessage: (host, message, callback) => {
         nativeCalls.push({ host, message });
@@ -43,6 +50,17 @@ function loadBackground({
       },
     },
     tabs: { create: (options) => tabsCreated.push(options) },
+    contextMenus: {
+      create: (item, callback) => {
+        menuCreateCalls.push(item);
+        if (callback) callback();
+      },
+      removeAll: (callback) => {
+        menuRemoveAllCalls.push(true);
+        if (callback) callback();
+      },
+      onClicked: { addListener: (fn) => menuClickListeners.push(fn) },
+    },
     downloads: {
       onCreated: { addListener: (fn) => downloadCreatedListeners.push(fn) },
       onChanged: { addListener: (fn) => downloadChangedListeners.push(fn) },
@@ -95,16 +113,30 @@ function loadBackground({
   const emitDownloadChanged = (delta) => {
     for (const fn of downloadChangedListeners) fn(delta);
   };
+  const fireInstalled = () => {
+    for (const fn of installedListeners) fn();
+  };
+  const fireStartup = () => {
+    for (const fn of startupListeners) fn();
+  };
+  const clickMenu = (info, tab) => {
+    for (const fn of menuClickListeners) fn(info, tab);
+  };
   return {
     send,
     nativeCalls,
     tabsCreated,
+    menuCreateCalls,
+    menuRemoveAllCalls,
     cancelled,
     erased,
     storageData,
     storageSets,
     emitDownloadCreated,
     emitDownloadChanged,
+    fireInstalled,
+    fireStartup,
+    clickMenu,
   };
 }
 
@@ -306,4 +338,137 @@ test('capture erases the browser copy if cancel fails because the download alrea
   env.emitDownloadCreated({ id: 5, url: 'https://example.com/a.zip' });
   assert.deepEqual(plain(env.cancelled), [5]);
   assert.deepEqual(plain(env.erased), [{ id: 5 }]);
+});
+
+test('context menus are registered on install and browser startup', () => {
+  const env = loadBackground();
+  assert.equal(env.menuCreateCalls.length, 0);
+
+  env.fireInstalled();
+  assert.deepEqual(plain(env.menuRemoveAllCalls), [true]);
+  assert.deepEqual(plain(env.menuCreateCalls), [
+    { id: 'pakgrab-download-link', title: 'Download link with PakGrab', contexts: ['link'] },
+    { id: 'pakgrab-download-media', title: 'Download media with PakGrab', contexts: ['video', 'audio'] },
+    { id: 'pakgrab-download-page', title: 'Download this page with PakGrab', contexts: ['page', 'frame'] },
+  ]);
+
+  env.fireStartup();
+  assert.deepEqual(plain(env.menuRemoveAllCalls), [true, true]);
+  assert.equal(env.menuCreateCalls.length, 6);
+});
+
+test('link context menu sends auto mode with page referrer when different', () => {
+  const env = loadBackground();
+  env.clickMenu(
+    {
+      menuItemId: 'pakgrab-download-link',
+      linkUrl: 'https://example.com/files/archive.zip',
+      pageUrl: 'https://example.com/articles/1',
+    },
+    { url: 'https://example.com/articles/1' },
+  );
+  assert.equal(env.nativeCalls.length, 1);
+  assert.deepEqual(plain(env.nativeCalls[0].message), {
+    action: 'download',
+    url: 'https://example.com/files/archive.zip',
+    mode: 'auto',
+    referrer: 'https://example.com/articles/1',
+  });
+
+  env.clickMenu(
+    {
+      menuItemId: 'pakgrab-download-link',
+      linkUrl: 'https://example.com/page',
+      pageUrl: 'https://example.com/page',
+    },
+    { url: 'https://example.com/page' },
+  );
+  assert.deepEqual(plain(env.nativeCalls[1].message), {
+    action: 'download',
+    url: 'https://example.com/page',
+    mode: 'auto',
+  });
+});
+
+test('media context menu uses src/video/audio URL with auto mode', () => {
+  const env = loadBackground();
+  env.clickMenu(
+    {
+      menuItemId: 'pakgrab-download-media',
+      srcUrl: 'https://cdn.example.com/movie.mp4',
+      pageUrl: 'https://example.com/watch',
+    },
+    {},
+  );
+  assert.deepEqual(plain(env.nativeCalls[0].message), {
+    action: 'download',
+    url: 'https://cdn.example.com/movie.mp4',
+    mode: 'auto',
+    referrer: 'https://example.com/watch',
+  });
+
+  env.clickMenu(
+    {
+      menuItemId: 'pakgrab-download-media',
+      videoUrl: 'https://cdn.example.com/video.webm',
+      pageUrl: 'https://example.com/watch',
+    },
+    {},
+  );
+  assert.equal(env.nativeCalls[1].message.url, 'https://cdn.example.com/video.webm');
+
+  env.clickMenu(
+    {
+      menuItemId: 'pakgrab-download-media',
+      audioUrl: 'https://cdn.example.com/song.mp3',
+      pageUrl: 'https://example.com/watch',
+    },
+    {},
+  );
+  assert.equal(env.nativeCalls[2].message.url, 'https://cdn.example.com/song.mp3');
+});
+
+test('page context menu sends video mode for the page URL', () => {
+  const env = loadBackground();
+  env.clickMenu(
+    {
+      menuItemId: 'pakgrab-download-page',
+      pageUrl: 'https://www.youtube.com/watch?v=abc',
+    },
+    { url: 'https://www.youtube.com/watch?v=abc' },
+  );
+  assert.deepEqual(plain(env.nativeCalls[0].message), {
+    action: 'download',
+    url: 'https://www.youtube.com/watch?v=abc',
+    mode: 'video',
+  });
+});
+
+test('context menus ignore invalid URLs, blob media and unknown menu ids', () => {
+  const env = loadBackground();
+  env.clickMenu({ menuItemId: 'pakgrab-download-link', linkUrl: 'javascript:alert(1)', pageUrl: 'https://example.com' }, {});
+  env.clickMenu({ menuItemId: 'pakgrab-download-link', linkUrl: 'file:///etc/passwd', pageUrl: 'https://example.com' }, {});
+  env.clickMenu({ menuItemId: 'pakgrab-download-media', srcUrl: 'blob:https://example.com/abc', pageUrl: 'https://example.com' }, {});
+  env.clickMenu({ menuItemId: 'unknown-menu', linkUrl: 'https://example.com/a.zip', pageUrl: 'https://example.com' }, {});
+  env.clickMenu({ menuItemId: 'pakgrab-download-page', pageUrl: 'chrome://extensions' }, {});
+  env.clickMenu(null, null);
+  assert.equal(env.nativeCalls.length, 0);
+
+  env.clickMenu(
+    { menuItemId: 'pakgrab-download-link', linkUrl: 'https://example.com/a.zip', pageUrl: 'javascript:alert(1)' },
+    {},
+  );
+  assert.equal(env.nativeCalls.length, 1);
+  assert.deepEqual(plain(env.nativeCalls[0].message), {
+    action: 'download',
+    url: 'https://example.com/a.zip',
+    mode: 'auto',
+  });
+
+  env.clickMenu({ menuItemId: 'pakgrab-download-page' }, { url: 'https://example.com/from-tab' });
+  assert.deepEqual(plain(env.nativeCalls[1].message), {
+    action: 'download',
+    url: 'https://example.com/from-tab',
+    mode: 'video',
+  });
 });

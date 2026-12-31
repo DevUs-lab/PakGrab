@@ -84,6 +84,81 @@ function sendDownload(message, sendResponse) {
   sendToNative(payload, sendResponse);
 }
 
+// --- Context menus --------------------------------------------------------
+
+const MENU_LINK = 'pakgrab-download-link';
+const MENU_MEDIA = 'pakgrab-download-media';
+const MENU_PAGE = 'pakgrab-download-page';
+const CONTEXT_MENUS = [
+  { id: MENU_LINK, title: 'Download link with PakGrab', contexts: ['link'] },
+  { id: MENU_MEDIA, title: 'Download media with PakGrab', contexts: ['video', 'audio'] },
+  { id: MENU_PAGE, title: 'Download this page with PakGrab', contexts: ['page', 'frame'] },
+];
+
+function registerContextMenus() {
+  if (!chrome.contextMenus || !chrome.contextMenus.create) return;
+  const createAll = () => {
+    for (const item of CONTEXT_MENUS) {
+      try {
+        chrome.contextMenus.create(item, () => {
+          void chrome.runtime.lastError;
+        });
+      } catch (_error) {
+        // The menu may already exist; nothing else to do.
+      }
+    }
+  };
+  if (chrome.contextMenus.removeAll) {
+    try {
+      chrome.contextMenus.removeAll(() => {
+        void chrome.runtime.lastError;
+        createAll();
+      });
+    } catch (_error) {
+      createAll();
+    }
+  } else {
+    createAll();
+  }
+}
+
+function handleContextMenuClick(info, tab) {
+  if (!info || typeof info.menuItemId !== 'string') return;
+  const pageUrl = (typeof info.pageUrl === 'string' && info.pageUrl)
+    || (tab && typeof tab.url === 'string' ? tab.url : '');
+  let url = '';
+  let mode = 'auto';
+  if (info.menuItemId === MENU_LINK) {
+    url = info.linkUrl;
+    mode = 'auto';
+  } else if (info.menuItemId === MENU_MEDIA) {
+    url = info.srcUrl || info.videoUrl || info.audioUrl;
+    mode = 'auto';
+  } else if (info.menuItemId === MENU_PAGE) {
+    url = pageUrl;
+    mode = 'video';
+  } else {
+    return;
+  }
+  url = typeof url === 'string' ? url.trim() : '';
+  if (!isHttpUrl(url)) return;
+
+  const payload = { url, mode };
+  const referrer = typeof pageUrl === 'string' ? pageUrl.trim() : '';
+  if (isHttpUrl(referrer) && referrer !== url) payload.referrer = referrer;
+  sendToNative(payload, () => {});
+}
+
+if (chrome.contextMenus && chrome.contextMenus.onClicked && chrome.contextMenus.onClicked.addListener) {
+  chrome.contextMenus.onClicked.addListener(handleContextMenuClick);
+}
+if (chrome.runtime.onInstalled && chrome.runtime.onInstalled.addListener) {
+  chrome.runtime.onInstalled.addListener(() => registerContextMenus());
+}
+if (chrome.runtime.onStartup && chrome.runtime.onStartup.addListener) {
+  chrome.runtime.onStartup.addListener(() => registerContextMenus());
+}
+
 // --- Browser download capture ---------------------------------------------
 
 const processedDownloads = new Set();
