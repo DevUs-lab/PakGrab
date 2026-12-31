@@ -225,8 +225,9 @@ commit hash and test evidence to the log in section 7.
 - [x] A5 Desktop speed limiter setting (persist, UI, yt-dlp `--limit-rate`,
   direct engine throttle) (+ tests). (commit c45811f; full desktop suite 144
   tests, 0 failures)
-- [ ] A6 Direct engine VPN/network robustness tests: network error classified
+- [x] A6 Direct engine VPN/network robustness tests: network error classified
   NETWORK, partial kept, auto-resume after reconnect, VPN-aware message.
+  (commit 72d2893; full desktop suite 147 tests, 0 failures)
 
 ### Phase B — Bridge and extension
 - [ ] B1 Native/bridge protocol `mode`/`referrer`/`filename` validation,
@@ -316,3 +317,14 @@ commit hash and test evidence to the log in section 7.
   argument limit-rate on/off/clamp, engine passes limit-rate from request,
   controller passes 512 KB/s to MP4 and FILE requests and 0 when unlimited.
   Full desktop suite 144 tests, 0 failures.
+- 2026-12-31: A6 done (commit 72d2893). `LocalTestServer` can bind a fixed
+  port so tests can stop and restart a server on the same URL. Added tests:
+  mid-download network loss leaves `.pakgrab-part` + metadata with saved
+  segment progress, reports "Network error" classified NETWORK with the
+  friendly Retry/partial-kept message, and a fresh engine resumes from the
+  partial file after the server returns on the same port serving less than
+  the full file; mid-download HTTP 403 fails fast without retry with the
+  VPN-aware blocked message (active and inactive VPN variants); full
+  controller integration where a FILE download fails on a refused connection
+  and `onNetworkRegained()` completes it after the server starts. Full
+  desktop suite 147 tests, 0 failures.
