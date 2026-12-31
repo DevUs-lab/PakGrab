@@ -28,6 +28,8 @@ Thumbs.db
 *.swp
 *.swo
 
+# Local release artifacts (built locally, never committed)
+release/
 # Secrets
 *.env
 .env*

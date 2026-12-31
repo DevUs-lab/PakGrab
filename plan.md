@@ -517,6 +517,26 @@ cut into the stem as negative space. Flat, no text, original.
     Android job built and uploaded the signed release APK, and the draft
     pre-release was recreated/refreshed with it. Owner real-device testing and
     approval still pending; publish only after approval.
+  - Local release folder done (2026-12-31): added `release/` to `.gitignore`
+    (binaries/docs there stay local and are never committed) and populated
+    `E:\for bussiness\pakgrab\release` with locally built files:
+    `android/PakGrab-0.1.0-debug-arm64-v8a.apk` and
+    `android/PakGrab-0.1.0-debug-universal.apk` (from the latest debug build),
+    `windows/PakGrab/` portable app image (with bundled yt-dlp, FFmpeg/FFprobe
+    and Deno), `windows/PakGrab-windows-portable.zip`,
+    `windows/PakGrab-0.1.0.msi` (built locally with WiX 3.14),
+    `extension/chrome/`, `extension/firefox/` and both extension ZIPs,
+    `native-host/install-host.ps1` + `install-host.sh` + README, `INSTALL.md`
+    (exact phone/Windows/extension steps) and `SHA256SUMS.txt` (10 artifacts).
+    Verified: desktop `test` 98 pass, 0 failures, `createDistributable` and
+    `packageMsi` succeeded; release `PakGrab.exe` launched and stayed running;
+    `install-host.ps1` was rerun to point the Windows native-host wrapper at
+    `release/windows/PakGrab/PakGrab.exe`; direct native messaging frames
+    returned `{"status":"ok",...}` for ping and `{"status":"not_running",...}`
+    for a download while the app was closed; extension `npm test` 15 pass and
+    `npm run package` succeeded. Android release APK matches the build that was
+    installed/tested on the phone. No release tag, publish or binary commit;
+    Linux DEB/AppImage and live browser installs were not built/tested here.
 
 ## 15. Release on GitHub (required for every finished version)
 A version is ready only when all its planned jobs are done, all tests pass, and everything is committed and pushed.
