@@ -251,8 +251,10 @@ commit hash and test evidence to the log in section 7.
   Android unit tests 137 pass, `lintDebug` OK; device smoke on attached
   Infinix X6837 passed: share sheet showed Direct file / main.zip /
   Download file, download completed and exported to Downloads/PakGrab)
-- [ ] C2 Android `--http-chunk-size 10M` in `DownloadRequestBuilder` (+
+- [x] C2 Android `--http-chunk-size 10M` in `DownloadRequestBuilder` (+
   tests + device verification if attached; revert with reason if broken).
+  (commit 9fc0967; Android unit tests 138 pass, `lintDebug` OK; device smoke
+  downloaded icon128.png with matching SHA-256)
 - [ ] C3 Android direct-file network/VPN errors and resume (+ tests + device
   check if attached).
 
@@ -439,3 +441,16 @@ commit hash and test evidence to the log in section 7.
   running, cancelling WorkManager work; the smoke was completed with
   `MainActivity` kept in the foreground after tapping Download. Background
   reliability on that OEM freeze behavior remains a device-specific caveat.
+- 2026-12-31: C2 done (commit 9fc0967). `DownloadRequestBuilder.buildDownload`
+  now passes `--http-chunk-size 10M` (`HTTP_CHUNK_SIZE = "10M"`) for video,
+  audio and direct-file downloads. Tests updated/added in
+  `DownloadRequestBuilderTest`: chunk size present on the standard request,
+  present on direct files, and passed as a single option/value pair on resume.
+  Android `testDebugUnitTest` 138 tests, 0 failures; `lintDebug` passes.
+  Device smoke on the attached Infinix-X6837 (fresh install of debug
+  arm64 APK): shared `https://raw.githubusercontent.com/DevUs-lab/PakGrab/main/extension/icons/icon128.png`,
+  UI showed Direct file / icon128.png / Download file, download completed,
+  exported `/sdcard/Download/PakGrab/icon128.png` (939 bytes) with SHA-256
+  matching the repository file (`A7E3F902...3EF897`), confirming
+  youtubedl-android 0.18.1 accepts the option and device downloads still work.
+  No revert needed.
