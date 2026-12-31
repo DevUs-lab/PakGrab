@@ -216,8 +216,9 @@ commit hash and test evidence to the log in section 7.
   (+ local-HTTP-server tests covering all cases in 5.5). (commit 2811db1;
   also added optional `referrer`/`suggestedFilename`/`speedLimitBytesPerSec`
   fields to `EngineRequest` here; full desktop suite 122 tests, 0 failures)
-- [ ] A3 `DownloadMode.FILE`, `RoutingDownloadEngine`, JSON/controller/
-  AppRuntime wiring, back-compat (+ tests).
+- [x] A3 `DownloadMode.FILE`, `RoutingDownloadEngine`, JSON/controller/
+  AppRuntime wiring, back-compat (+ tests). (commit af8ac55; full desktop
+  suite 134 tests, 0 failures)
 - [ ] A4 Desktop UI: File mode + auto-detect direct links (skip info fetch,
   file card) (+ tests/build).
 - [ ] A5 Desktop speed limiter setting (persist, UI, yt-dlp `--limit-rate`,
@@ -279,3 +280,16 @@ commit hash and test evidence to the log in section 7.
   Disposition name, no overwrite, HTML rejection, empty file, throttle,
   connection reset retry, 500 range retry, network error, referrer +
   suggested name, segment planner). Full desktop suite 122 tests, 0 failures.
+- 2026-12-31: A3 done (commit af8ac55). Added `DownloadMode.FILE`,
+  `DownloadRecord.referrer`/`suggestedFilename` (JSON round-trip, legacy
+  records default to MP4/null, unknown mode falls back to MP4),
+  `RoutingDownloadEngine` (FILE → direct engine, MP4/MP3 → yt-dlp),
+  `YtDlpArguments` rejects FILE, `DownloadController.enqueue` accepts
+  referrer/suggestedFilename (invalid referrer dropped) and forwards them to
+  `EngineRequest`, and `AppRuntime` wires `RoutingDownloadEngine` with
+  `DirectHttpDownloadEngine` and passes the new fields through `submitUrl`.
+  Tests: `RoutingDownloadEngineTest` (4), YtDlpArguments FILE rejection,
+  Stores FILE round-trip + legacy/unknown-mode back-compat, controller
+  referrer/filename wiring + FILE network retry, runtime end-to-end FILE
+  download through local HTTP server. Full desktop suite 134 tests, 0
+  failures.
