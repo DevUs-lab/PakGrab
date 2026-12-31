@@ -236,7 +236,9 @@ commit hash and test evidence to the log in section 7.
 - [x] B2 Extension browser download capture + popup toggle (+ Node tests +
   verify + package). (commit cb78fee; extension tests 28 pass, `verify` OK,
   `package` builds both zips)
-- [ ] B3 Extension context menus (+ Node tests + verify + package).
+- [x] B3 Extension context menus (+ Node tests + verify + package).
+  (commit 0875332; extension tests 33 pass, `verify` OK, `package` builds
+  both zips)
 - [ ] B4 Real-browser smoke (Edge/Chrome/Brave/Firefox whichever available);
   record exact steps/results, mark pending if no browser.
 
@@ -361,3 +363,14 @@ commit hash and test evidence to the log in section 7.
   (toggle on/off, non-http/own/duplicate ids, cancel only on ok, left alone on
   not_running/error, cancel failure erase). Extension tests 28 pass; `verify`
   OK; `package` builds Chrome and Firefox zips.
+- 2026-12-31: B3 done (commit 0875332). Background registers three context
+  menus on install and startup (after `removeAll`): "Download link with
+  PakGrab" (`link` context, mode `auto`), "Download media with PakGrab"
+  (`video`/`audio`, `srcUrl`/`videoUrl`/`audioUrl`, mode `auto`), and
+  "Download this page with PakGrab" (`page`/`frame`, page URL or tab URL, mode
+  `video`). Clicks validate http/https URLs (non-http/blob/invalid ignored),
+  omit referrer when equal to the URL, and use the same native send path;
+  unknown ids and invalid payloads are ignored. Tests cover menu registration
+  on both events, link/media/page clicks and referrer rules, and invalid URLs,
+  blob media, unknown ids and tab URL fallback. Extension tests 33 pass;
+  `verify` OK; `package` builds both zips.
