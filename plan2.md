@@ -230,8 +230,9 @@ commit hash and test evidence to the log in section 7.
   (commit 72d2893; full desktop suite 147 tests, 0 failures)
 
 ### Phase B — Bridge and extension
-- [ ] B1 Native/bridge protocol `mode`/`referrer`/`filename` validation,
-  `auto` routing, back-compat (+ desktop tests).
+- [x] B1 Native/bridge protocol `mode`/`referrer`/`filename` validation,
+  `auto` routing, back-compat (+ desktop tests). (commit dee6eec; full
+  desktop suite 149 tests, 0 failures)
 - [ ] B2 Extension browser download capture + popup toggle (+ Node tests +
   verify + package).
 - [ ] B3 Extension context menus (+ Node tests + verify + package).
@@ -328,3 +329,18 @@ commit hash and test evidence to the log in section 7.
   controller integration where a FILE download fails on a refused connection
   and `onNetworkRegained()` completes it after the server starts. Full
   desktop suite 147 tests, 0 failures.
+- 2026-12-31: B1 done (commit dee6eec). Added `BridgeProtocol` shared by the
+  native-messaging host and loopback bridge: `mode` defaults to video
+  (`{action:"download", url}` still works), accepts `video`/`file`/`auto`
+  (auto = FILE for `DirectFileDetector` matches, else MP4), rejects unknown
+  modes; optional `referrer` must be a valid http/https URL else error;
+  optional `filename` must be a single path segment (rejects `/`, `\`, `.`,
+  `..`, control chars) and is sanitized. `LoopbackBridgeClient` forwards
+  url/mode/referrer/filename; `AppBridgeServer` validates the same fields;
+  `AppRuntime` bridge enqueues with the resolved mode, referrer, suggested
+  filename and uses the filename as the FILE title. Invalid requests get
+  error responses without enqueueing. Tests: native host framing/back-compat,
+  mode/auto/referrer/filename parsing and sanitizing, invalid mode/referrer/
+  filenames, loopback auth + field round-trip + rejection of bad fields, and
+  runtime end-to-end FILE download through the real loopback bridge with
+  referrer header and filename. Full desktop suite 149 tests, 0 failures.
