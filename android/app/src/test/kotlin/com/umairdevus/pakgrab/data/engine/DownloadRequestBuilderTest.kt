@@ -26,6 +26,7 @@ class DownloadRequestBuilderTest {
         assertEquals("5", request.getOption("--retry-sleep"))
         assertEquals("30", request.getOption("--socket-timeout"))
         assertEquals("4", request.getOption("--concurrent-fragments"))
+        assertEquals("10M", request.getOption("--http-chunk-size"))
         assertEquals("137+140", request.getOption("-f"))
         assertTrue(request.hasOption("--no-part"))
         assertFalse(request.hasOption("--continue"))
@@ -77,7 +78,23 @@ class DownloadRequestBuilderTest {
         assertFalse(request.hasOption("--extract-audio"))
         assertTrue(request.hasOption("--no-part"))
         assertEquals("3", request.getOption("--retries"))
+        assertEquals("10M", request.getOption("--http-chunk-size"))
         assertEquals("https://example.com/files/archive.zip", request.buildCommand().last())
+    }
+
+    @Test
+    fun httpChunkSizeIsPassedAsSingleOptionValue() {
+        val request = DownloadRequestBuilder.buildDownload(
+            url = "https://example.com/video",
+            formatId = "137+140",
+            outputPath = "/downloads/id.%(ext)s",
+            resume = true,
+        )
+        val command = request.buildCommand()
+        val index = command.indexOf("--http-chunk-size")
+        assertTrue(index >= 0)
+        assertEquals("10M", command[index + 1])
+        assertTrue(request.hasOption("--continue"))
     }
 
     @Test

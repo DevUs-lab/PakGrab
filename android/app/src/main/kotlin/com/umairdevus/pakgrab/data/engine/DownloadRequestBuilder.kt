@@ -9,6 +9,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 object DownloadRequestBuilder {
 
     const val CONCURRENT_FRAGMENTS = 4
+    const val HTTP_CHUNK_SIZE = "10M"
     const val SOCKET_TIMEOUT_SECS = 30
     const val RETRIES = 3
     const val FRAGMENT_RETRIES = 3
@@ -42,6 +43,7 @@ object DownloadRequestBuilder {
         }
         addOption("-o", outputPath)
         addOption("--concurrent-fragments", CONCURRENT_FRAGMENTS)
+        addOption("--http-chunk-size", HTTP_CHUNK_SIZE)
         addOption("--socket-timeout", SOCKET_TIMEOUT_SECS)
         addOption("--retries", RETRIES)
         addOption("--fragment-retries", FRAGMENT_RETRIES)
