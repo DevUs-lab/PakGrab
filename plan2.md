@@ -222,8 +222,9 @@ commit hash and test evidence to the log in section 7.
 - [x] A4 Desktop UI: File mode + auto-detect direct links (skip info fetch,
   file card) (+ tests/build). (commit bd2e405; full desktop suite 141 tests,
   0 failures, `assemble` passes)
-- [ ] A5 Desktop speed limiter setting (persist, UI, yt-dlp `--limit-rate`,
-  direct engine throttle) (+ tests).
+- [x] A5 Desktop speed limiter setting (persist, UI, yt-dlp `--limit-rate`,
+  direct engine throttle) (+ tests). (commit c45811f; full desktop suite 144
+  tests, 0 failures)
 - [ ] A6 Direct engine VPN/network robustness tests: network error classified
   NETWORK, partial kept, auto-resume after reconnect, VPN-aware message.
 
@@ -304,3 +305,14 @@ commit hash and test evidence to the log in section 7.
   (`DownloadInputLogicTest`: auto-select, revert/manual, invalid links, info
   fetch gating, format selection, preview name sanitizing). Full desktop
   suite 141 tests, 0 failures; `.\gradlew.bat assemble` passes.
+- 2026-12-31: A5 done (commit c45811f). Added `AppSettings.speedLimitKbps`
+  (0 = unlimited, persisted in settings JSON with legacy fallback and
+  clamping 0..1,000,000), a Settings "Speed limit" card (Unlimited / 256 KB/s
+  / 512 KB/s / 1 MB/s / 2 MB/s / 5 MB/s / 10 MB/s), controller conversion to
+  bytes/sec passed in `EngineRequest` for both video and file downloads,
+  direct-engine throttle use (already implemented in A2), and yt-dlp
+  `--limit-rate <N>K` (rounded up to whole KB, clamped; omitted when
+  unlimited). Tests: settings persistence/clamp/legacy default, yt-dlp
+  argument limit-rate on/off/clamp, engine passes limit-rate from request,
+  controller passes 512 KB/s to MP4 and FILE requests and 0 when unlimited.
+  Full desktop suite 144 tests, 0 failures.
