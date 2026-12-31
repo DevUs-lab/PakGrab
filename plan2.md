@@ -219,8 +219,9 @@ commit hash and test evidence to the log in section 7.
 - [x] A3 `DownloadMode.FILE`, `RoutingDownloadEngine`, JSON/controller/
   AppRuntime wiring, back-compat (+ tests). (commit af8ac55; full desktop
   suite 134 tests, 0 failures)
-- [ ] A4 Desktop UI: File mode + auto-detect direct links (skip info fetch,
-  file card) (+ tests/build).
+- [x] A4 Desktop UI: File mode + auto-detect direct links (skip info fetch,
+  file card) (+ tests/build). (commit bd2e405; full desktop suite 141 tests,
+  0 failures, `assemble` passes)
 - [ ] A5 Desktop speed limiter setting (persist, UI, yt-dlp `--limit-rate`,
   direct engine throttle) (+ tests).
 - [ ] A6 Direct engine VPN/network robustness tests: network error classified
@@ -293,3 +294,13 @@ commit hash and test evidence to the log in section 7.
   referrer/filename wiring + FILE network retry, runtime end-to-end FILE
   download through local HTTP server. Full desktop suite 134 tests, 0
   failures.
+- 2026-12-31: A4 done (commit bd2e405). Downloads screen now has a File mode
+  button, auto-selects File for direct-file links (and reverts an automatic
+  selection when the link changes, while keeping a manual File choice), skips
+  video info fetching in File mode, shows a direct-file preview row, and
+  passes no quality format for File downloads. Added a FILE badge on queue
+  cards, filename-based titles for file cards/history, and readable mode
+  labels. Extracted pure logic to `DownloadInputLogic` with 7 unit tests
+  (`DownloadInputLogicTest`: auto-select, revert/manual, invalid links, info
+  fetch gating, format selection, preview name sanitizing). Full desktop
+  suite 141 tests, 0 failures; `.\gradlew.bat assemble` passes.
