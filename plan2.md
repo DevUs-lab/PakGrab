@@ -233,8 +233,9 @@ commit hash and test evidence to the log in section 7.
 - [x] B1 Native/bridge protocol `mode`/`referrer`/`filename` validation,
   `auto` routing, back-compat (+ desktop tests). (commit dee6eec; full
   desktop suite 149 tests, 0 failures)
-- [ ] B2 Extension browser download capture + popup toggle (+ Node tests +
-  verify + package).
+- [x] B2 Extension browser download capture + popup toggle (+ Node tests +
+  verify + package). (commit cb78fee; extension tests 28 pass, `verify` OK,
+  `package` builds both zips)
 - [ ] B3 Extension context menus (+ Node tests + verify + package).
 - [ ] B4 Real-browser smoke (Edge/Chrome/Brave/Firefox whichever available);
   record exact steps/results, mark pending if no browser.
@@ -344,3 +345,19 @@ commit hash and test evidence to the log in section 7.
   filenames, loopback auth + field round-trip + rejection of bad fields, and
   runtime end-to-end FILE download through the real loopback bridge with
   referrer header and filename. Full desktop suite 149 tests, 0 failures.
+- 2026-12-31: B2 done (commit cb78fee). Added `downloads`, `storage` and
+  `contextMenus` permissions (and `verify.mjs` requires them). Background now
+  listens to `chrome.downloads.onCreated` and, when `captureDownloads` is not
+  `false` (default on), sends `{action:"download", url, mode:"file", referrer,
+  filename}` via the native host; URL validated http/https, own-extension
+  downloads and duplicate ids ignored, filename reduced to its base name,
+  invalid/identical referrers omitted. Browser copy is cancelled only after
+  `status:"ok"` and erased once it finishes/interrupts (or immediately if
+  cancel fails because it already finished); `not_running`/`not_installed`/
+  errors leave the browser download alone. Popup has a "Capture browser
+  downloads" checkbox persisted in `chrome.storage.local` with explanation.
+  Also forwards optional mode/referrer/filename from extension messages with
+  validation. Added popup tests with a fake DOM and 8 background capture tests
+  (toggle on/off, non-http/own/duplicate ids, cancel only on ok, left alone on
+  not_running/error, cancel failure erase). Extension tests 28 pass; `verify`
+  OK; `package` builds Chrome and Firefox zips.
