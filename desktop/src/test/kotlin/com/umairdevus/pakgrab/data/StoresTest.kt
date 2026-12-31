@@ -132,6 +132,7 @@ class StoresTest {
                 downloadFolder = "/tmp/videos",
                 concurrentDownloads = 4,
                 fragmentConnections = 28,
+                speedLimitKbps = 512,
                 clipboardDetection = false,
                 autoUpdateYtDlp = false,
                 ytDlpPath = "/opt/yt-dlp",
@@ -143,6 +144,7 @@ class StoresTest {
         assertEquals("/tmp/videos", reloaded.downloadFolder)
         assertEquals(4, reloaded.concurrentDownloads)
         assertEquals(28, reloaded.fragmentConnections)
+        assertEquals(512, reloaded.speedLimitKbps)
         assertEquals(false, reloaded.clipboardDetection)
         assertEquals(false, reloaded.autoUpdateYtDlp)
         assertEquals("/opt/yt-dlp", reloaded.ytDlpPath)
@@ -154,6 +156,11 @@ class StoresTest {
         assertEquals(5, clamped.concurrentDownloads)
         assertEquals(32, clamped.fragmentConnections)
         assertEquals(1, SettingsStore(file).update { it.copy(fragmentConnections = 0) }.fragmentConnections)
+        assertEquals(
+            AppSettings.MAX_SPEED_LIMIT_KBPS,
+            SettingsStore(file).update { it.copy(speedLimitKbps = 9_999_999) }.speedLimitKbps,
+        )
+        assertEquals(0, SettingsStore(file).update { it.copy(speedLimitKbps = -50) }.speedLimitKbps)
     }
 
     @Test
@@ -164,6 +171,7 @@ class StoresTest {
         assertEquals(ThemeMode.DARK, settings.theme)
         assertEquals(YoutubeAuth(), settings.youtubeAuth)
         assertEquals(16, settings.fragmentConnections)
+        assertEquals(0, settings.speedLimitKbps)
     }
 
     @Test

@@ -94,6 +94,53 @@ class EngineTest {
     }
 
     @Test
+    fun enginePassesSpeedLimitToYtDlpAsLimitRate() {
+        val tools = toolsDirWithYtDlp()
+        val runner = FakeRunner(exitCode = 0)
+        val engine = YtDlpDownloadEngine(runner, locator(tools), logger())
+        engine.start(
+            EngineRequest(
+                downloadId = "dl-speed",
+                url = "https://example.com/v",
+                mode = DownloadMode.MP4,
+                outputDir = temp.newFolder("out-speed"),
+                speedLimitBytesPerSec = 512L * 1024L,
+            ),
+            listener(),
+        )
+        val command = runner.command!!
+        assertEquals("512K", command[command.indexOf("--limit-rate") + 1])
+
+        val runnerSmall = FakeRunner(exitCode = 0)
+        val engineSmall = YtDlpDownloadEngine(runnerSmall, locator(tools), logger())
+        engineSmall.start(
+            EngineRequest(
+                downloadId = "dl-speed-small",
+                url = "https://example.com/v",
+                mode = DownloadMode.MP4,
+                outputDir = temp.newFolder("out-speed-small"),
+                speedLimitBytesPerSec = 1L,
+            ),
+            listener(),
+        )
+        val smallCommand = runnerSmall.command!!
+        assertEquals("1K", smallCommand[smallCommand.indexOf("--limit-rate") + 1])
+
+        val runnerUnlimited = FakeRunner(exitCode = 0)
+        val engineUnlimited = YtDlpDownloadEngine(runnerUnlimited, locator(tools), logger())
+        engineUnlimited.start(
+            EngineRequest(
+                downloadId = "dl-speed-off",
+                url = "https://example.com/v",
+                mode = DownloadMode.MP4,
+                outputDir = temp.newFolder("out-speed-off"),
+            ),
+            listener(),
+        )
+        assertFalse(runnerUnlimited.command!!.contains("--limit-rate"))
+    }
+
+    @Test
     fun engineReportsNonZeroExitWithLastErrorLine() {
         val tools = toolsDirWithYtDlp()
         val runner = FakeRunner(lines = listOf("ERROR: HTTP Error 403: Forbidden"), exitCode = 1)

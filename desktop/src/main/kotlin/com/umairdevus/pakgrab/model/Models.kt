@@ -52,12 +52,17 @@ data class AppSettings(
     val downloadFolder: String = "",
     val concurrentDownloads: Int = 2,
     val fragmentConnections: Int = 16,
+    val speedLimitKbps: Int = 0,
     val clipboardDetection: Boolean = true,
     val autoUpdateYtDlp: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val ytDlpPath: String = "",
     val youtubeAuth: YoutubeAuth = YoutubeAuth(),
-)
+) {
+    companion object {
+        const val MAX_SPEED_LIMIT_KBPS = 1_000_000
+    }
+}
 
 data class VideoFormat(
     val formatId: String,

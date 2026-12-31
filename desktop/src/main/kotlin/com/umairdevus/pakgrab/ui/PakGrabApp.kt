@@ -585,6 +585,12 @@ private fun DesktopQualityPicker(
     }
 }
 
+private fun speedLimitLabel(kbps: Int): String = when {
+    kbps <= 0 -> "Unlimited"
+    kbps % 1024 == 0 -> "${kbps / 1024} MB/s"
+    else -> "$kbps KB/s"
+}
+
 @Composable
 private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
     if (selected) {
@@ -978,6 +984,36 @@ private fun SettingsScreen(runtime: AppRuntime, settings: com.umairdevus.pakgrab
                 description = "Show a desktop notification when a download finishes or fails.",
                 checked = settings.notificationsEnabled,
                 onCheckedChange = { value -> runtime.settingsStore.update { it.copy(notificationsEnabled = value) } },
+            )
+        }
+
+        SettingsCard("Speed limit") {
+            Text("Maximum download speed", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0, 256, 512, 1024).forEach { kbps ->
+                    ModeButton(speedLimitLabel(kbps), settings.speedLimitKbps == kbps) {
+                        runtime.settingsStore.update { it.copy(speedLimitKbps = kbps) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(2048, 5120, 10240).forEach { kbps ->
+                    ModeButton(speedLimitLabel(kbps), settings.speedLimitKbps == kbps) {
+                        runtime.settingsStore.update { it.copy(speedLimitKbps = kbps) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (settings.speedLimitKbps <= 0) {
+                    "No speed limit. Applies to video and file downloads."
+                } else {
+                    "About ${speedLimitLabel(settings.speedLimitKbps)} per second. Applies to video and file downloads."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

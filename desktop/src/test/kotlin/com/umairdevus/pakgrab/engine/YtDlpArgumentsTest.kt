@@ -68,6 +68,33 @@ class YtDlpArgumentsTest {
     }
 
     @Test
+    fun addsLimitRateOnlyWhenSpeedLimitIsSet() {
+        val unlimited = YtDlpArguments.buildDownloadArgs(
+            url = "https://example.com/v",
+            mode = DownloadMode.MP4,
+            outputDir = "/out",
+        )
+        assertFalse(unlimited.contains("--limit-rate"))
+
+        val limited = YtDlpArguments.buildDownloadArgs(
+            url = "https://example.com/v",
+            mode = DownloadMode.MP4,
+            outputDir = "/out",
+            speedLimitKbps = 500,
+        )
+        assertEquals("500K", limited[limited.indexOf("--limit-rate") + 1])
+        assertEquals("https://example.com/v", limited.last())
+
+        val clamped = YtDlpArguments.buildDownloadArgs(
+            url = "https://example.com/v",
+            mode = DownloadMode.MP3,
+            outputDir = "/out",
+            speedLimitKbps = 9_999_999,
+        )
+        assertEquals("1000000K", clamped[clamped.indexOf("--limit-rate") + 1])
+    }
+
+    @Test
     fun rejectsFileModeBecauseDirectEngineHandlesFiles() {
         val error = runCatching {
             YtDlpArguments.buildDownloadArgs(

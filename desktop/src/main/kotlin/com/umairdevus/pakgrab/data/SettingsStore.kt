@@ -26,6 +26,7 @@ class SettingsStore(
                 it.copy(
                     concurrentDownloads = it.concurrentDownloads.coerceIn(1, 5),
                     fragmentConnections = it.fragmentConnections.coerceIn(1, 32),
+                    speedLimitKbps = it.speedLimitKbps.coerceIn(0, AppSettings.MAX_SPEED_LIMIT_KBPS),
                 )
             }
             _settings.value = updated

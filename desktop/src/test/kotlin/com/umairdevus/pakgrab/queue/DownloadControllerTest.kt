@@ -259,6 +259,25 @@ class DownloadControllerTest {
     }
 
     @Test
+    fun speedLimitSettingIsPassedToBothVideoAndFileEnginesAsBytesPerSecond() {
+        val f = fixture(concurrency = 5)
+        f.controller.enqueue("https://example.com/v", DownloadMode.MP4)
+        assertEquals(0L, f.engine.requests.last().speedLimitBytesPerSec)
+
+        f.settings.update { it.copy(speedLimitKbps = 512) }
+        f.controller.enqueue("https://example.com/v2", DownloadMode.MP4)
+        assertEquals(512L * 1024L, f.engine.requests.last().speedLimitBytesPerSec)
+        f.controller.enqueue("https://example.com/file.zip", DownloadMode.FILE)
+        val fileRequest = f.engine.requests.last()
+        assertEquals(DownloadMode.FILE, fileRequest.mode)
+        assertEquals(512L * 1024L, fileRequest.speedLimitBytesPerSec)
+
+        f.settings.update { it.copy(speedLimitKbps = 0) }
+        f.controller.enqueue("https://example.com/v3", DownloadMode.MP4)
+        assertEquals(0L, f.engine.requests.last().speedLimitBytesPerSec)
+    }
+
+    @Test
     fun networkRegainedRetriesOnlyNetworkFailures() {
         val f = fixture()
         val networkFail = f.controller.enqueue("https://example.com/1", DownloadMode.MP4)

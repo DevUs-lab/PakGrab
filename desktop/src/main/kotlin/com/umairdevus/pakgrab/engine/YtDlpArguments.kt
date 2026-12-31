@@ -1,5 +1,6 @@
 package com.umairdevus.pakgrab.engine
 
+import com.umairdevus.pakgrab.model.AppSettings
 import com.umairdevus.pakgrab.model.DownloadMode
 
 /**
@@ -21,6 +22,7 @@ object YtDlpArguments {
         ffmpegPath: String? = null,
         concurrentFragments: Int = 16,
         httpChunkSize: String = HTTP_CHUNK_SIZE,
+        speedLimitKbps: Int = 0,
         retries: Int = 3,
         extractorRetries: Int = 0,
         socketTimeoutSeconds: Int = 15,
@@ -45,6 +47,10 @@ object YtDlpArguments {
             "--retry-sleep", RETRY_SLEEP_SECONDS.toString(),
             "--socket-timeout", socketTimeoutSeconds.coerceAtLeast(1).toString(),
         )
+        if (speedLimitKbps > 0) {
+            val clamped = speedLimitKbps.coerceAtMost(AppSettings.MAX_SPEED_LIMIT_KBPS)
+            args += listOf("--limit-rate", "${clamped}K")
+        }
         if (authArgs.isNotEmpty()) {
             args += authArgs
         }

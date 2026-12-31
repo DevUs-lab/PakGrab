@@ -73,6 +73,13 @@ class YtDlpDownloadEngine(
         val auth = authProvider()
         val authFile = cookiesFile()
         val authArgs = YoutubeAuthService.buildArgs(auth, validatedUrl, authFile)
+        val speedLimitKbps = if (request.speedLimitBytesPerSec > 0) {
+            ((request.speedLimitBytesPerSec + 1023L) / 1024L)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+        } else {
+            0
+        }
         val args = YtDlpArguments.buildDownloadArgs(
             url = validatedUrl,
             mode = request.mode,
@@ -80,6 +87,7 @@ class YtDlpDownloadEngine(
             formatId = request.formatId,
             ffmpegPath = ffmpeg?.absolutePath,
             concurrentFragments = request.concurrentFragments,
+            speedLimitKbps = speedLimitKbps,
             authArgs = authArgs,
         )
         val command = listOf(ytDlp.absolutePath) + args

@@ -243,6 +243,7 @@ class DownloadController(
             concurrentFragments = settingsStore.current.fragmentConnections,
             referrer = record.referrer,
             suggestedFilename = record.suggestedFilename,
+            speedLimitBytesPerSec = settingsStore.current.speedLimitKbps.toLong() * 1024L,
         )
         val listener = object : EngineListener {
             override fun onProgress(update: ProgressUpdate) {

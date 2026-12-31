@@ -43,6 +43,7 @@ object JsonCodec {
         put("downloadFolder", settings.downloadFolder)
         put("concurrentDownloads", settings.concurrentDownloads)
         put("fragmentConnections", settings.fragmentConnections)
+        put("speedLimitKbps", settings.speedLimitKbps)
         put("clipboardDetection", settings.clipboardDetection)
         put("autoUpdateYtDlp", settings.autoUpdateYtDlp)
         put("notificationsEnabled", settings.notificationsEnabled)
@@ -66,6 +67,8 @@ object JsonCodec {
                     .coerceIn(1, 5),
                 fragmentConnections = (obj.int("fragmentConnections") ?: defaults.fragmentConnections)
                     .coerceIn(1, 32),
+                speedLimitKbps = (obj.int("speedLimitKbps") ?: defaults.speedLimitKbps)
+                    .coerceIn(0, AppSettings.MAX_SPEED_LIMIT_KBPS),
                 clipboardDetection = obj.bool("clipboardDetection")
                     ?: defaults.clipboardDetection,
                 autoUpdateYtDlp = obj.bool("autoUpdateYtDlp") ?: defaults.autoUpdateYtDlp,
