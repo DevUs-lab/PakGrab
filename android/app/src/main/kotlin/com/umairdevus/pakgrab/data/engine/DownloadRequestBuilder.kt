@@ -23,14 +23,22 @@ object DownloadRequestBuilder {
         resume: Boolean,
         authArgs: List<String> = emptyList(),
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
-        if (DownloadFormat.isAudioOnly(formatId)) {
-            addOption("-f", "bestaudio/best")
-            addOption("--extract-audio")
-            addOption("--audio-format", "mp3")
-            addOption("--audio-quality", "0")
-        } else {
-            addOption("-f", formatId)
-            addOption("--merge-output-format", "mp4")
+        when {
+            DownloadFormat.isAudioOnly(formatId) -> {
+                addOption("-f", "bestaudio/best")
+                addOption("--extract-audio")
+                addOption("--audio-format", "mp3")
+                addOption("--audio-quality", "0")
+            }
+            DownloadFormat.isDirectFile(formatId) -> {
+                // Direct file links: no merge step, the generic extractor
+                // already writes the server's file (zip, pdf, ...).
+                addOption("-f", DownloadFormat.DIRECT)
+            }
+            else -> {
+                addOption("-f", formatId)
+                addOption("--merge-output-format", "mp4")
+            }
         }
         addOption("-o", outputPath)
         addOption("--concurrent-fragments", CONCURRENT_FRAGMENTS)

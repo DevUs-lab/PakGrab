@@ -34,6 +34,46 @@ class DownloadOutputTest {
     }
 
     @Test
+    fun `baseNameFor drops duplicate extension in direct file titles`() {
+        assertEquals("archive", DownloadOutput.baseNameFor("archive.zip", "zip"))
+        assertEquals("ARCHIVE", DownloadOutput.baseNameFor("ARCHIVE.ZIP", "ZIP"))
+        assertEquals("My Video", DownloadOutput.baseNameFor("My Video", "mp4"))
+        assertEquals("file.tar", DownloadOutput.baseNameFor("file.tar.gz", "gz"))
+        assertEquals("download", DownloadOutput.baseNameFor("   ", "zip"))
+    }
+
+    @Test
+    fun `resolveExtension uses URL extension for direct files when yt-dlp reports unknown`() {
+        assertEquals(
+            "pdf",
+            DownloadOutput.resolveExtension(
+                "unknown_video",
+                DownloadFormat.DIRECT,
+                "https://example.com/files/dummy.pdf?x=1",
+            ),
+        )
+        assertEquals(
+            "zip",
+            DownloadOutput.resolveExtension("", DownloadFormat.DIRECT, "https://example.com/a.ZIP"),
+        )
+        assertEquals(
+            "bin",
+            DownloadOutput.resolveExtension("unknown_video", DownloadFormat.DIRECT, "https://example.com/a"),
+        )
+        assertEquals(
+            "zip",
+            DownloadOutput.resolveExtension("zip", DownloadFormat.DIRECT, "https://example.com/a.zip"),
+        )
+    }
+
+    @Test
+    fun `resolveExtension keeps video and audio fallbacks`() {
+        assertEquals("mp4", DownloadOutput.resolveExtension("", "137+140", "https://example.com/v"))
+        assertEquals("mp3", DownloadOutput.resolveExtension("", DownloadFormat.MP3, "https://example.com/v"))
+        assertEquals("mp4", DownloadOutput.resolveExtension("MP4", "137+140", "https://example.com/v"))
+    }
+
+    @Test
     fun `mimeTypeFor maps common video and audio extensions`() {
         assertEquals("video/mp4", DownloadOutput.mimeTypeFor("clip.mp4"))
         assertEquals("audio/mpeg", DownloadOutput.mimeTypeFor("song.MP3"))

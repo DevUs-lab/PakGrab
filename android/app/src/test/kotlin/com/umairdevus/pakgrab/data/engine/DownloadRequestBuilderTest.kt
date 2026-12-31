@@ -65,6 +65,22 @@ class DownloadRequestBuilderTest {
     }
 
     @Test
+    fun directFileUsesBestSelectorWithoutMergeOrAudioOptions() {
+        val request = DownloadRequestBuilder.buildDownload(
+            url = "https://example.com/files/archive.zip",
+            formatId = DownloadFormat.DIRECT,
+            outputPath = "/downloads/id.%(ext)s",
+            resume = false,
+        )
+        assertEquals("best", request.getOption("-f"))
+        assertFalse(request.hasOption("--merge-output-format"))
+        assertFalse(request.hasOption("--extract-audio"))
+        assertTrue(request.hasOption("--no-part"))
+        assertEquals("3", request.getOption("--retries"))
+        assertEquals("https://example.com/files/archive.zip", request.buildCommand().last())
+    }
+
+    @Test
     fun infoRequestHasNoExtractorRetriesAndCanCarryCookies() {
         val cookies = temp.newFile("cookies.txt")
         val request = DownloadRequestBuilder.buildInfo(

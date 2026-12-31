@@ -118,6 +118,16 @@ fun DownloadBottomSheet(
                     },
                 )
 
+                is SheetUiState.DirectFile -> SheetDirectFileContent(
+                    state = state,
+                    onPickFolder = {
+                        folderPickerLauncher.launch(state.downloadFolderUri)
+                    },
+                    onDownload = {
+                        if (viewModel.startDirectFileDownload()) onDismiss()
+                    },
+                )
+
                 is SheetUiState.Error -> SheetErrorContent(
                     rawMessage = state.rawMessage,
                     onRetry = { viewModel.retry() },
@@ -348,6 +358,74 @@ private fun SheetLoadedContent(
             enabled = !state.isMp4 || state.qualityOptions.isNotEmpty(),
         ) {
             Text("Download")
+        }
+
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Direct file state — no thumbnail, quality or MP4/MP3 choices
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun SheetDirectFileContent(
+    state: SheetUiState.DirectFile,
+    onPickFolder: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    val folderLabel = state.downloadFolderUri
+        ?.lastPathSegment
+        ?.substringAfterLast(':')
+        ?.substringAfterLast('/')
+        ?.takeIf { it.isNotBlank() }
+        ?: "Default folder"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+    ) {
+        Text(
+            text = "Direct file",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = state.title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        AssistChip(
+            onClick = onPickFolder,
+            label = {
+                Text(
+                    text = folderLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Change download folder",
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        Button(
+            onClick = onDownload,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Download file")
         }
 
         Spacer(Modifier.height(8.dp))

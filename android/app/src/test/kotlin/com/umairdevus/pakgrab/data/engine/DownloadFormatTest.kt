@@ -34,4 +34,12 @@ class DownloadFormatTest {
     fun `explicit format expression is kept`() {
         assertEquals("137+140", DownloadFormat.videoSelector("137+140", hasAudio = false))
     }
+
+    @Test
+    fun `direct marker is not audio only and is detected`() {
+        assertFalse(DownloadFormat.isAudioOnly(DownloadFormat.DIRECT))
+        assertTrue(DownloadFormat.isDirectFile(DownloadFormat.DIRECT))
+        assertFalse(DownloadFormat.isDirectFile("137+140"))
+        assertFalse(DownloadFormat.isDirectFile(DownloadFormat.MP3))
+    }
 }

@@ -8,7 +8,12 @@ object DownloadFormat {
     /** Marker stored in [com.umairdevus.pakgrab.data.model.DownloadRecord.format] for MP3. */
     const val MP3 = "mp3"
 
+    /** Format selector for direct file links (downloaded by yt-dlp's generic extractor). */
+    const val DIRECT = "best"
+
     fun isAudioOnly(formatId: String): Boolean = formatId == MP3
+
+    fun isDirectFile(formatId: String): Boolean = formatId == DIRECT
 
     /**
      * Builds the yt-dlp `-f` selector for an MP4 choice. A video-only format is

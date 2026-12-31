@@ -13,7 +13,6 @@ import com.umairdevus.pakgrab.data.engine.DownloadExporter
 import com.umairdevus.pakgrab.data.engine.DownloadFormat
 import com.umairdevus.pakgrab.data.engine.DownloadOutput
 import com.umairdevus.pakgrab.data.engine.DownloadRequest
-import com.umairdevus.pakgrab.data.engine.FilenameSanitizer
 import com.umairdevus.pakgrab.data.engine.VpnStatus
 import com.umairdevus.pakgrab.data.log.DownloadLogger
 import com.umairdevus.pakgrab.data.log.SecretRedactor
@@ -130,7 +129,7 @@ class DownloadWorker @AssistedInject constructor(
             }
 
             val title = record?.title.orEmpty().ifBlank { "video" }
-            val produced = finalizeOutput(outputDir, downloadId, title, formatId)
+            val produced = finalizeOutput(outputDir, downloadId, title, formatId, url)
             val filePath = produced?.absolutePath ?: ""
             if (produced != null) {
                 val published = exporter.publish(produced, DownloadOutput.mimeTypeFor(produced.name))
@@ -195,6 +194,7 @@ class DownloadWorker @AssistedInject constructor(
         downloadId: String,
         title: String,
         formatId: String,
+        url: String,
     ): File? {
         val dir = File(outputDir)
         val produced = dir.listFiles()
@@ -210,10 +210,8 @@ class DownloadWorker @AssistedInject constructor(
             Log.w(TAG, "No output file found for $downloadId in $outputDir")
             return null
         }
-        val extension = produced.extension.ifBlank {
-            if (DownloadFormat.isAudioOnly(formatId)) "mp3" else "mp4"
-        }
-        val base = FilenameSanitizer.sanitize(title).take(120)
+        val extension = DownloadOutput.resolveExtension(produced.extension, formatId, url)
+        val base = DownloadOutput.baseNameFor(title, extension).take(120)
         val destination = DownloadOutput.uniqueFile(dir, base, extension)
         return if (produced.renameTo(destination)) destination else produced
     }

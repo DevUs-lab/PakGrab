@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.umairdevus.pakgrab.data.engine.DirectFileDetector
 import com.umairdevus.pakgrab.data.engine.DownloadErrorMessages
 import com.umairdevus.pakgrab.data.engine.DownloadFormat
+import com.umairdevus.pakgrab.data.engine.FilenameSanitizer
 import com.umairdevus.pakgrab.data.engine.VideoInfo
 import com.umairdevus.pakgrab.data.engine.VideoInfoFetcher
 import com.umairdevus.pakgrab.data.engine.VideoQuality
@@ -43,8 +45,53 @@ sealed interface SheetUiState {
         val downloadFolderUri: Uri?,
     ) : SheetUiState
 
+    /** Direct file link: no metadata fetch, no quality/format choices. */
+    data class DirectFile(
+        val title: String,
+        val downloadFolderUri: Uri?,
+    ) : SheetUiState
+
     /** Info fetch failed. */
     data class Error(val rawMessage: String) : SheetUiState
+}
+
+/**
+ * Pure decision for how the sheet handles a URL. Direct file links skip the
+ * yt-dlp metadata fetch; everything else is treated as a video page.
+ */
+sealed interface SheetEntry {
+    data class DirectFile(val title: String) : SheetEntry
+    data object VideoPage : SheetEntry
+
+    companion object {
+        fun decide(url: String): SheetEntry {
+            if (!DirectFileDetector.isDirectFileUrl(url)) return VideoPage
+            val fileName = DirectFileDetector.fileNameFromUrl(url) ?: "download"
+            return DirectFile(title = FilenameSanitizer.sanitize(fileName).take(120))
+        }
+
+        /** Queue record for a direct file link (generic yt-dlp selector). */
+        fun directFileRecord(
+            url: String,
+            title: String,
+            id: String = UUID.randomUUID().toString(),
+            now: Long = System.currentTimeMillis(),
+        ): DownloadRecord = DownloadRecord(
+            id = id,
+            url = url,
+            title = title,
+            thumbnailUrl = null,
+            format = DownloadFormat.DIRECT,
+            filePath = "",
+            status = DownloadStatus.QUEUED,
+            progressPercent = 0,
+            speedBytesPerSec = 0L,
+            etaSeconds = null,
+            createdAt = now,
+            completedAt = null,
+            errorMessage = null,
+        )
+    }
 }
 
 /**
@@ -80,18 +127,30 @@ class DownloadBottomSheetViewModel @Inject constructor(
     // Public API
     // -------------------------------------------------------------------------
 
-    /** Load video info for [url]. Safe to call multiple times (re-fetches). */
+    /** Load info for [url]. Direct file links skip the metadata fetch. */
     fun loadVideoInfo(url: String) {
         currentUrl = url
         _uiState.value = SheetUiState.Loading
-        viewModelScope.launch {
-            runCatching { videoInfoFetcher.fetch(url) }
-                .onSuccess { info -> handleSuccess(info) }
-                .onFailure { t ->
-                    _uiState.value = SheetUiState.Error(
-                        SecretRedactor.redact(t.message ?: "Unknown error"),
+        when (val entry = SheetEntry.decide(url)) {
+            is SheetEntry.DirectFile -> {
+                viewModelScope.launch {
+                    _uiState.value = SheetUiState.DirectFile(
+                        title = entry.title,
+                        downloadFolderUri = storedFolderUri(),
                     )
                 }
+            }
+            SheetEntry.VideoPage -> {
+                viewModelScope.launch {
+                    runCatching { videoInfoFetcher.fetch(url) }
+                        .onSuccess { info -> handleSuccess(info) }
+                        .onFailure { t ->
+                            _uiState.value = SheetUiState.Error(
+                                SecretRedactor.redact(t.message ?: "Unknown error"),
+                            )
+                        }
+                }
+            }
         }
     }
 
@@ -161,6 +220,17 @@ class DownloadBottomSheetViewModel @Inject constructor(
     }
 
     /**
+     * Start a direct file download. Creates a [DownloadRecord] with the
+     * direct-file marker and enqueues it.
+     */
+    fun startDirectFileDownload(): Boolean {
+        val state = _uiState.value as? SheetUiState.DirectFile ?: return false
+        if (currentUrl.isBlank()) return false
+        downloadQueue.enqueueNew(SheetEntry.directFileRecord(currentUrl, state.title))
+        return true
+    }
+
+    /**
      * Start the download.  Creates a [DownloadRecord] and enqueues it.
      * Returns `true` if the download was enqueued, `false` if the state was
      * not Loaded (should not happen in practice).
@@ -211,16 +281,17 @@ class DownloadBottomSheetViewModel @Inject constructor(
         // fallback keeps the Download button usable with yt-dlp's best selector.
         val options = VideoQuality.options(info.formats)
 
-        // Restore previously chosen folder from settings.
-        val folderStr = settingsRepository.downloadFolder.first()
-        val folderUri = folderStr.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
-
         _uiState.value = SheetUiState.Loaded(
             info = info,
             qualityOptions = options,
             selectedQuality = options.first(),
             isMp4 = true,
-            downloadFolderUri = folderUri,
+            downloadFolderUri = storedFolderUri(),
         )
+    }
+
+    private suspend fun storedFolderUri(): Uri? {
+        val folderStr = settingsRepository.downloadFolder.first()
+        return folderStr.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
     }
 }
