@@ -1,7 +1,6 @@
 package com.umairdevus.pakgrab.native
 
 import com.umairdevus.pakgrab.util.FileUtil
-import com.umairdevus.pakgrab.util.UrlValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -24,7 +23,7 @@ import java.security.SecureRandom
  */
 class AppBridgeServer(
     private val bridgeFile: File,
-    private val onDownload: (String) -> BridgeResponse = { BridgeResponse("ok", "Sent to PakGrab.") },
+    private val onDownload: (BridgeDownloadRequest) -> BridgeResponse = { BridgeResponse("ok", "Sent to PakGrab.") },
 ) {
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
@@ -88,11 +87,9 @@ class AppBridgeServer(
             } else if ((obj["action"] as? JsonPrimitive)?.contentOrNull != "download") {
                 BridgeResponse("error", "Unsupported action.")
             } else {
-                val url = (obj["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-                val valid = runCatching { UrlValidator.validate(url) }
-                valid.fold(
+                BridgeProtocol.parseDownload(obj).fold(
                     onSuccess = { onDownload(it) },
-                    onFailure = { BridgeResponse("error", "Please share a valid video link.") },
+                    onFailure = { BridgeProtocol.errorResponse(it) },
                 )
             }
         } catch (_: Exception) {
@@ -130,7 +127,7 @@ class LoopbackBridgeClient(
     private val readTimeoutMs: Int = 5_000,
 ) : BridgeClient {
 
-    override fun sendDownload(url: String): BridgeResponse {
+    override fun sendDownload(request: BridgeDownloadRequest): BridgeResponse {
         if (!bridgeFile.exists()) {
             return BridgeResponse("not_running", "PakGrab is not running. Open PakGrab and try again.")
         }
@@ -145,13 +142,16 @@ class LoopbackBridgeClient(
             Socket().use { socket ->
                 socket.connect(InetSocketAddress(InetAddress.getByName("127.0.0.1"), info.first), connectTimeoutMs)
                 socket.soTimeout = readTimeoutMs
-                val request = buildJsonObject {
+                val requestLine = buildJsonObject {
                     put("token", info.second)
                     put("action", "download")
-                    put("url", url)
+                    put("url", request.url)
+                    put("mode", BridgeProtocol.modeToken(request.mode))
+                    request.referrer?.let { put("referrer", it) }
+                    request.filename?.let { put("filename", it) }
                 }.toString()
                 val writer = socket.getOutputStream().bufferedWriter(Charsets.UTF_8)
-                writer.write(request)
+                writer.write(requestLine)
                 writer.newLine()
                 writer.flush()
                 val line = socket.getInputStream().bufferedReader(Charsets.UTF_8).readLine()

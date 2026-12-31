@@ -205,8 +205,16 @@ class AppRuntime private constructor(
                 defaultDownloadDir = { paths.defaultDownloadDir },
             )
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val bridge = AppBridgeServer(File(paths.root, "bridge.json")) { url ->
-                runCatching { controller.enqueue(url, DownloadMode.MP4) }.fold(
+            val bridge = AppBridgeServer(File(paths.root, "bridge.json")) { request ->
+                runCatching {
+                    controller.enqueue(
+                        rawUrl = request.url,
+                        mode = request.mode,
+                        title = if (request.mode == DownloadMode.FILE) request.filename else null,
+                        referrer = request.referrer,
+                        suggestedFilename = request.filename,
+                    )
+                }.fold(
                     onSuccess = { BridgeResponse("ok", "Sent to PakGrab.") },
                     onFailure = { BridgeResponse("error", it.message ?: "Could not start that link.") },
                 )

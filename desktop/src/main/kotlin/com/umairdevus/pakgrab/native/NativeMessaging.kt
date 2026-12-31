@@ -1,6 +1,5 @@
 package com.umairdevus.pakgrab.native
 
-import com.umairdevus.pakgrab.util.UrlValidator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +15,7 @@ import java.nio.ByteOrder
 data class BridgeResponse(val status: String, val message: String? = null)
 
 interface BridgeClient {
-    fun sendDownload(url: String): BridgeResponse
+    fun sendDownload(request: BridgeDownloadRequest): BridgeResponse
 }
 
 /**
@@ -33,18 +32,10 @@ object NativeMessagingHost {
             val obj = Json.parseToJsonElement(messageJson).jsonObject
             val action = obj.str("action")
             when (action) {
-                "download" -> {
-                    val url = obj.str("url")
-                    if (url.isNullOrBlank()) {
-                        BridgeResponse("error", "No link was received.")
-                    } else {
-                        val valid = runCatching { UrlValidator.validate(url) }
-                        valid.fold(
-                            onSuccess = { client.sendDownload(it) },
-                            onFailure = { BridgeResponse("error", "Please share a valid video link.") },
-                        )
-                    }
-                }
+                "download" -> BridgeProtocol.parseDownload(obj).fold(
+                    onSuccess = { client.sendDownload(it) },
+                    onFailure = { BridgeProtocol.errorResponse(it) },
+                )
                 "ping" -> BridgeResponse("ok", "PakGrab native host is ready.")
                 else -> BridgeResponse("error", "Unsupported action.")
             }

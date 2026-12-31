@@ -6,6 +6,8 @@ import com.umairdevus.pakgrab.engine.RoutingDownloadEngine
 import com.umairdevus.pakgrab.model.DownloadMode
 import com.umairdevus.pakgrab.model.DownloadStatus
 import com.umairdevus.pakgrab.model.YoutubeAuthMode
+import com.umairdevus.pakgrab.native.BridgeDownloadRequest
+import com.umairdevus.pakgrab.native.LoopbackBridgeClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,6 +87,56 @@ class RuntimeWiringTest {
                 assertEquals("custom.bin", current.suggestedFilename)
                 assertTrue(server.requests.isNotEmpty())
                 assertTrue(server.requests.all { it.referer == "https://example.com/page" })
+            } finally {
+                runtime.close()
+            }
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun bridgeAcceptsFileDownloadWithReferrerAndFilenameThroughRuntime() {
+        val server = LocalTestServer()
+        try {
+            val bytes = ByteArray(96 * 1024) { (it % 241).toByte() }
+            server.resources["/bridge.zip"] = LocalTestServer.Resource(bytes = bytes)
+            val paths = AppPaths(temp.newFolder("app-data-bridge"))
+            val runtime = AppRuntime.create(paths)
+            try {
+                val downloadDir = temp.newFolder("downloads-bridge")
+                runtime.settingsStore.update { it.copy(downloadFolder = downloadDir.absolutePath) }
+                val bridgeFile = File(paths.root, "bridge.json")
+                val response = LoopbackBridgeClient(bridgeFile).sendDownload(
+                    BridgeDownloadRequest(
+                        url = server.url("/bridge.zip"),
+                        mode = DownloadMode.FILE,
+                        referrer = "https://example.com/source",
+                        filename = "browser-name.zip",
+                    ),
+                )
+                assertEquals("ok", response.status)
+
+                val deadline = System.currentTimeMillis() + 15_000
+                val recordId = runtime.records.value.firstOrNull { it.url == server.url("/bridge.zip") }?.id
+                    ?: throw AssertionError("download record was not created")
+                var current = runtime.records.value.first { it.id == recordId }
+                while (current.status != DownloadStatus.COMPLETED &&
+                    current.status != DownloadStatus.FAILED &&
+                    System.currentTimeMillis() < deadline
+                ) {
+                    Thread.sleep(20)
+                    current = runtime.records.value.first { it.id == recordId }
+                }
+                assertEquals(current.errorMessage, DownloadStatus.COMPLETED, current.status)
+                assertEquals(DownloadMode.FILE, current.mode)
+                assertEquals("https://example.com/source", current.referrer)
+                assertEquals("browser-name.zip", current.suggestedFilename)
+                assertEquals("browser-name.zip", current.title)
+                val out = File(downloadDir, "browser-name.zip")
+                assertTrue(out.exists())
+                assertTrue(out.readBytes().contentEquals(bytes))
+                assertTrue(server.requests.all { it.referer == "https://example.com/source" })
             } finally {
                 runtime.close()
             }
