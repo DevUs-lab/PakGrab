@@ -9,10 +9,37 @@
   const installBox = document.getElementById('installBox');
   const installLink = document.getElementById('installLink');
   const installMessage = document.getElementById('installMessage');
+  const captureToggle = document.getElementById('captureToggle');
 
   installLink.href = INSTALL_URL;
 
   let activeTabUrl = '';
+
+  function loadCaptureSetting() {
+    if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+    chrome.storage.local.get({ captureDownloads: true }, (items) => {
+      if (chrome.runtime.lastError) return;
+      captureToggle.checked = !items || items.captureDownloads !== false;
+    });
+  }
+
+  loadCaptureSetting();
+
+  captureToggle.addEventListener('change', () => {
+    const enabled = Boolean(captureToggle.checked);
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ captureDownloads: enabled }, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+    hideInstall();
+    setStatus(
+      enabled
+        ? 'Browser downloads will be sent to PakGrab when it is running.'
+        : 'Browser downloads will stay in the browser.',
+      '',
+    );
+  });
 
   function setStatus(message, kind) {
     statusEl.textContent = message || '';

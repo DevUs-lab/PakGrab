@@ -85,7 +85,7 @@ if (manifest.key) {
   fail('manifest key is required so Chrome/Edge/Brave keep a stable extension id');
 }
 const permissions = new Set(manifest.permissions || []);
-for (const permission of ['activeTab', 'nativeMessaging']) {
+for (const permission of ['activeTab', 'nativeMessaging', 'downloads', 'storage', 'contextMenus']) {
   if (!permissions.has(permission)) fail(`missing required permission: ${permission}`);
 }
 if (manifest.background?.service_worker !== 'background.js') {

@@ -5,6 +5,7 @@
 
 const NATIVE_HOST = 'com.umairdevus.pakgrab';
 const INSTALL_URL = 'https://github.com/DevUs-lab/PakGrab/releases/latest';
+const CAPTURE_KEY = 'captureDownloads';
 
 function isHttpUrl(raw) {
   if (typeof raw !== 'string') return false;
@@ -16,14 +17,36 @@ function isHttpUrl(raw) {
   }
 }
 
-function sendDownload(url, sendResponse) {
-  const trimmed = typeof url === 'string' ? url.trim() : '';
+function cleanFilename(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '.' || trimmed === '..') return '';
+  if (/[\\/\u0000-\u001f\u007f]/.test(trimmed)) return '';
+  return trimmed;
+}
+
+function baseFilename(raw) {
+  if (typeof raw !== 'string') return '';
+  return cleanFilename(raw.split(/[\\/]/).pop());
+}
+
+function sendToNative(payload, sendResponse) {
+  const trimmed = typeof payload.url === 'string' ? payload.url.trim() : '';
   if (!isHttpUrl(trimmed)) {
     sendResponse({ status: 'error', message: 'This page link cannot be downloaded. Only http and https links are supported.' });
     return;
   }
+  const message = { action: 'download', url: trimmed };
+  if (payload.mode === 'file' || payload.mode === 'video' || payload.mode === 'auto') {
+    message.mode = payload.mode;
+  }
+  const referrer = typeof payload.referrer === 'string' ? payload.referrer.trim() : '';
+  if (isHttpUrl(referrer) && referrer !== trimmed) message.referrer = referrer;
+  const filename = cleanFilename(payload.filename);
+  if (filename) message.filename = filename;
+
   try {
-    chrome.runtime.sendNativeMessage(NATIVE_HOST, { action: 'download', url: trimmed }, (response) => {
+    chrome.runtime.sendNativeMessage(NATIVE_HOST, message, (response) => {
       const lastError = chrome.runtime.lastError;
       if (lastError || !response) {
         sendResponse({
@@ -34,17 +57,17 @@ function sendDownload(url, sendResponse) {
         return;
       }
       const status = typeof response.status === 'string' ? response.status : 'error';
-      const message = typeof response.message === 'string' ? response.message : '';
+      const responseMessage = typeof response.message === 'string' ? response.message : '';
       if (status === 'ok') {
-        sendResponse({ status: 'ok', message: message || 'Sent to PakGrab.' });
+        sendResponse({ status: 'ok', message: responseMessage || 'Sent to PakGrab.' });
       } else if (status === 'not_running') {
         sendResponse({
           status: 'not_running',
-          message: message || 'Open the PakGrab desktop app first, then try again.',
+          message: responseMessage || 'Open the PakGrab desktop app first, then try again.',
           installUrl: INSTALL_URL,
         });
       } else {
-        sendResponse({ status: 'error', message: message || 'Could not send the link to PakGrab.' });
+        sendResponse({ status: 'error', message: responseMessage || 'Could not send the link to PakGrab.' });
       }
     });
   } catch (_error) {
@@ -53,6 +76,101 @@ function sendDownload(url, sendResponse) {
       message: 'PakGrab desktop app was not found. Install it and run the native host installer.',
       installUrl: INSTALL_URL,
     });
+  }
+}
+
+function sendDownload(message, sendResponse) {
+  const payload = typeof message === 'string' ? { url: message } : message;
+  sendToNative(payload, sendResponse);
+}
+
+// --- Browser download capture ---------------------------------------------
+
+const processedDownloads = new Set();
+const eraseWhenDone = new Set();
+
+function readCaptureSetting(callback) {
+  if (!chrome.storage || !chrome.storage.local || !chrome.storage.local.get) {
+    callback(true);
+    return;
+  }
+  try {
+    chrome.storage.local.get({ [CAPTURE_KEY]: true }, (items) => {
+      if (chrome.runtime.lastError || !items) {
+        callback(true);
+        return;
+      }
+      callback(items[CAPTURE_KEY] !== false);
+    });
+  } catch (_error) {
+    callback(true);
+  }
+}
+
+function eraseDownload(id) {
+  if (!chrome.downloads || !chrome.downloads.erase) return;
+  try {
+    chrome.downloads.erase({ id }, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch (_error) {
+    // Ignore: the browser may already have removed the entry.
+  }
+}
+
+function handleChangedDownload(delta) {
+  if (!delta || delta.id === undefined || delta.id === null) return;
+  if (!eraseWhenDone.has(delta.id)) return;
+  const state = delta.state && delta.state.current;
+  if (state !== 'complete' && state !== 'interrupted') return;
+  eraseWhenDone.delete(delta.id);
+  eraseDownload(delta.id);
+}
+
+function handleCreatedDownload(item) {
+  if (!item || item.id === undefined || item.id === null) return;
+  if (!isHttpUrl(item.url)) return;
+  if (item.byExtensionId && item.byExtensionId === chrome.runtime.id) return;
+  if (processedDownloads.has(item.id)) return;
+  processedDownloads.add(item.id);
+
+  readCaptureSetting((enabled) => {
+    if (!enabled) return;
+    if (eraseWhenDone.has(item.id)) return;
+    const payload = { url: item.url, mode: 'file' };
+    const referrer = typeof item.referrer === 'string' ? item.referrer.trim() : '';
+    if (isHttpUrl(referrer) && referrer !== item.url.trim()) payload.referrer = referrer;
+    const filename = baseFilename(item.filename);
+    if (filename) payload.filename = filename;
+
+    sendToNative(payload, (response) => {
+      // Leave the browser download running unless PakGrab accepted it.
+      if (!response || response.status !== 'ok') return;
+      if (eraseWhenDone.has(item.id)) return;
+      eraseWhenDone.add(item.id);
+      if (!chrome.downloads || !chrome.downloads.cancel) return;
+      try {
+        chrome.downloads.cancel(item.id, () => {
+          const lastError = chrome.runtime.lastError;
+          if (lastError) {
+            // Already finished before cancel took effect: remove the browser copy.
+            if (eraseWhenDone.has(item.id)) {
+              eraseWhenDone.delete(item.id);
+              eraseDownload(item.id);
+            }
+          }
+        });
+      } catch (_error) {
+        eraseWhenDone.delete(item.id);
+      }
+    });
+  });
+}
+
+if (chrome.downloads && chrome.downloads.onCreated && chrome.downloads.onCreated.addListener) {
+  chrome.downloads.onCreated.addListener(handleCreatedDownload);
+  if (chrome.downloads.onChanged && chrome.downloads.onChanged.addListener) {
+    chrome.downloads.onChanged.addListener(handleChangedDownload);
   }
 }
 
@@ -65,7 +183,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ status: 'error', message: 'Unauthorized request.' });
       return false;
     }
-    sendDownload(message.url, sendResponse);
+    sendDownload(message, sendResponse);
     return true;
   }
 

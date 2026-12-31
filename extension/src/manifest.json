@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Shows a Download button over videos and sends the page link to the PakGrab desktop app.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3jsPaU7Dl/I7HaCipknhrs65DxP7kLCCY+Pz8V42Eqr6Z9s4WcfEhS4Cjv4iKMKgtJoQTIQ00mYkcqf9JLtvFEld9jPP7s2WT06/eXzr9zxAUnCscBEtpQkbZXM1g1ZJDgizEutsInHfKwJZVwJVf6QTWA1Dty23Li1rFfLzvLt6f5YXSyDGkkoYbbNCIBM6CmGh+k/smKUq5p5sS+11KXNJJWyTlfJDFCUQTAqTUfMLnfHWLcqdQmO2Qc3SXAcrdASlj7GTvXpCfh7bNKRRtpz7hfOb52+dxRpJgM6LpKo7+Ichywfip6DnevTaNnMLBX7oZ9tZDM5JoSA0UXDg4wIDAQAB",
-  "permissions": ["activeTab", "nativeMessaging"],
+  "permissions": ["activeTab", "nativeMessaging", "downloads", "storage", "contextMenus"],
   "background": {
     "service_worker": "background.js",
     "scripts": ["background.js"]
