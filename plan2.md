@@ -246,8 +246,11 @@ commit hash and test evidence to the log in section 7.
   installed)
 
 ### Phase C — Android universal links
-- [ ] C1 Android direct-file share path: detector + skip metadata fetch +
-  enqueue `best` (+ unit tests + device smoke if attached).
+- [x] C1 Android direct-file share path: detector + skip metadata fetch +
+  enqueue `best` (+ unit tests + device smoke if attached). (commit 4016719;
+  Android unit tests 137 pass, `lintDebug` OK; device smoke on attached
+  Infinix X6837 passed: share sheet showed Direct file / main.zip /
+  Download file, download completed and exported to Downloads/PakGrab)
 - [ ] C2 Android `--http-chunk-size 10M` in `DownloadRequestBuilder` (+
   tests + device verification if attached; revert with reason if broken).
 - [ ] C3 Android direct-file network/VPN errors and resume (+ tests + device
@@ -407,3 +410,32 @@ commit hash and test evidence to the log in section 7.
   Still pending manual/real-app checks: successful capture cancel+erase with
   the desktop app running (covered by mocked-chrome unit tests), native
   context-menu click via GUI, and Firefox (not installed).
+- 2026-12-31: C1 done (commit 4016719). Added Android `DirectFileDetector`
+  (same extension list and URL filename helpers as desktop), `DownloadFormat.DIRECT`
+  (`"best"`) plus `isDirectFile`, and a pure `SheetEntry` helper used by
+  `DownloadBottomSheetViewModel`: direct-file links skip `VideoInfoFetcher`
+  and show a new `SheetUiState.DirectFile` bottom-sheet state ("Direct file",
+  URL filename title, folder chip, "Download file" button, no quality or
+  MP4/MP3 controls); enqueueing creates a QUEUED record with format `best`.
+  `DownloadRequestBuilder` for `best` sets `-f best` and omits
+  `--merge-output-format mp4` and audio options. Device smoke found two
+  finalize issues and they were fixed: yt-dlp's generic extractor can write
+  `unknown_video` for direct links, so `DownloadOutput.resolveExtension` uses
+  the URL path extension (pdf/zip/...) for direct files, and
+  `DownloadOutput.baseNameFor` drops a duplicate extension from titles like
+  `main.zip` so the saved file is `main.zip`, not `main.zip.zip`. Tests:
+  `DirectFileDetectorTest` (3), `SheetEntryTest` (5), `DownloadFormatTest`
+  direct marker, `DownloadRequestBuilderTest` direct options, `DownloadOutputTest`
+  base name/resolve extension. Android `testDebugUnitTest` 137 tests, 0
+  failures; `lintDebug` passes. Device smoke (Infinix-X6837 via adb, debug
+  arm64 APK): shared `https://github.com/DevUs-lab/PakGrab/archive/refs/heads/main.zip`
+  via ACTION_SEND; UI dump showed "Direct file", "main.zip", "Download file";
+  tapping Download file completed the worker and exported to
+  `/sdcard/Download/PakGrab/main.zip` (487585 bytes) with the app-private copy
+  named `main.zip` and SAVED/COMPLETED log entries. W3C dummy.pdf was rejected
+  by Cloudflare 403 for yt-dlp, so GitHub archive zip was used. Device note:
+  this Infinix firmware's Hibernation (`Hiber/sceneManager`) froze the app uid
+  a few seconds after `ShareActivity` closed even with the foreground service
+  running, cancelling WorkManager work; the smoke was completed with
+  `MainActivity` kept in the foreground after tapping Download. Background
+  reliability on that OEM freeze behavior remains a device-specific caveat.
