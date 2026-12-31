@@ -26,6 +26,7 @@ object YtDlpArguments {
         socketTimeoutSeconds: Int = 15,
         authArgs: List<String> = emptyList(),
     ): List<String> {
+        require(mode != DownloadMode.FILE) { "Direct file downloads do not use yt-dlp." }
         require(outputDir.isNotBlank()) { "Output folder is empty" }
         val fragments = concurrentFragments.coerceIn(1, 32)
         val args = mutableListOf(
@@ -64,6 +65,7 @@ object YtDlpArguments {
                 args += listOf("-f", formatId?.takeIf { it.isNotBlank() } ?: "bv*+ba/b")
                 args += listOf("--merge-output-format", "mp4")
             }
+            DownloadMode.FILE -> throw IllegalArgumentException("Direct file downloads do not use yt-dlp.")
         }
         args += url
         return args

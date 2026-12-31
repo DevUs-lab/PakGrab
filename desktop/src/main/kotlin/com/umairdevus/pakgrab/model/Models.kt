@@ -1,6 +1,6 @@
 package com.umairdevus.pakgrab.model
 
-enum class DownloadMode { MP4, MP3 }
+enum class DownloadMode { MP4, MP3, FILE }
 
 enum class DownloadStatus {
     QUEUED,
@@ -35,6 +35,8 @@ data class DownloadRecord(
     val thumbnailUrl: String? = null,
     val mode: DownloadMode = DownloadMode.MP4,
     val formatId: String? = null,
+    val referrer: String? = null,
+    val suggestedFilename: String? = null,
     val filePath: String = "",
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val progressPercent: Double = 0.0,

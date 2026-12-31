@@ -54,6 +54,46 @@ class StoresTest {
     }
 
     @Test
+    fun downloadStoreRoundTripsFileModeAndBridgeFields() {
+        val file = temp.newFile("history-file.json").also { it.delete() }
+        val store = DownloadStore(file)
+        store.upsert(
+            record("f").copy(
+                mode = DownloadMode.FILE,
+                formatId = null,
+                referrer = "https://example.com/page",
+                suggestedFilename = "report.pdf",
+            ),
+        )
+        val reloaded = DownloadStore(file).get("f")!!
+        assertEquals(DownloadMode.FILE, reloaded.mode)
+        assertEquals("https://example.com/page", reloaded.referrer)
+        assertEquals("report.pdf", reloaded.suggestedFilename)
+    }
+
+    @Test
+    fun legacyRecordWithoutModeOrNewFieldsFallsBackToMp4AndNulls() {
+        val file = temp.newFile("history-legacy.json")
+        file.writeText(
+            """[{"id":"old","url":"https://example.com/v","title":"Old","status":"COMPLETED"}]""",
+        )
+        val record = DownloadStore(file).get("old")!!
+        assertEquals(DownloadMode.MP4, record.mode)
+        assertEquals("Old", record.title)
+        assertNull(record.referrer)
+        assertNull(record.suggestedFilename)
+    }
+
+    @Test
+    fun unknownModeInJsonFallsBackToMp4() {
+        val file = temp.newFile("history-unknown-mode.json")
+        file.writeText(
+            """[{"id":"x","url":"https://example.com/v","mode":"SOME_FUTURE_MODE"}]""",
+        )
+        assertEquals(DownloadMode.MP4, DownloadStore(file).get("x")!!.mode)
+    }
+
+    @Test
     fun downloadStoreSearchesTitleAndUrlCaseInsensitively() {
         val file = temp.newFile("history.json").also { it.delete() }
         val store = DownloadStore(file)

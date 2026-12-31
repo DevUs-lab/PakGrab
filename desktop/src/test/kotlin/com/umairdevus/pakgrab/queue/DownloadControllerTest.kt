@@ -14,6 +14,7 @@ import com.umairdevus.pakgrab.model.DownloadStatus
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -115,6 +116,57 @@ class DownloadControllerTest {
         assertEquals(DownloadStatus.DOWNLOADING, f.store.get(record.id)!!.status)
         assertEquals(2, f.engine.requests.size)
         assertEquals(DownloadMode.MP3, f.engine.requests.last().mode)
+    }
+
+    @Test
+    fun fileModePassesReferrerAndSuggestedFilenameToEngineAndStore() {
+        val f = fixture()
+        val record = f.controller.enqueue(
+            "https://example.com/file.zip",
+            DownloadMode.FILE,
+            referrer = "https://example.com/page",
+            suggestedFilename = "  setup.zip  ",
+        )
+        assertEquals(DownloadMode.FILE, record.mode)
+        assertEquals("https://example.com/page", record.referrer)
+        assertEquals("setup.zip", record.suggestedFilename)
+        val request = f.engine.requests.single()
+        assertEquals(DownloadMode.FILE, request.mode)
+        assertEquals("https://example.com/page", request.referrer)
+        assertEquals("setup.zip", request.suggestedFilename)
+        val stored = f.store.get(record.id)!!
+        assertEquals(DownloadMode.FILE, stored.mode)
+        assertEquals("https://example.com/page", stored.referrer)
+        assertEquals("setup.zip", stored.suggestedFilename)
+    }
+
+    @Test
+    fun invalidReferrerAndBlankFilenameAreDroppedBeforeEngine() {
+        val f = fixture()
+        val record = f.controller.enqueue(
+            "https://example.com/file.zip",
+            DownloadMode.FILE,
+            referrer = "javascript:alert(1)",
+            suggestedFilename = "   ",
+        )
+        assertNull(record.referrer)
+        assertNull(record.suggestedFilename)
+        val request = f.engine.requests.single()
+        assertNull(request.referrer)
+        assertNull(request.suggestedFilename)
+    }
+
+    @Test
+    fun fileModeNetworkFailureIsRetriedWhenNetworkReturns() {
+        val f = fixture()
+        val record = f.controller.enqueue("https://example.com/file.zip", DownloadMode.FILE)
+        f.engine.exit(record.id, -1, "Network error: connection reset")
+        assertEquals(DownloadStatus.FAILED, f.store.get(record.id)!!.status)
+
+        f.controller.onNetworkRegained()
+        assertEquals(DownloadStatus.DOWNLOADING, f.store.get(record.id)!!.status)
+        assertEquals(2, f.engine.requests.size)
+        assertEquals(DownloadMode.FILE, f.engine.requests.last().mode)
     }
 
     @Test

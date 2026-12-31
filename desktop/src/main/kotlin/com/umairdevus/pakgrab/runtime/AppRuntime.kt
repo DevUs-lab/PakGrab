@@ -7,8 +7,10 @@ import com.umairdevus.pakgrab.data.AppPaths
 import com.umairdevus.pakgrab.data.DownloadStore
 import com.umairdevus.pakgrab.data.SettingsStore
 import com.umairdevus.pakgrab.engine.CommandRunner
+import com.umairdevus.pakgrab.engine.DirectHttpDownloadEngine
 import com.umairdevus.pakgrab.engine.DownloadEngine
 import com.umairdevus.pakgrab.engine.RealCommandRunner
+import com.umairdevus.pakgrab.engine.RoutingDownloadEngine
 import com.umairdevus.pakgrab.engine.Tool
 import com.umairdevus.pakgrab.engine.ToolLocator
 import com.umairdevus.pakgrab.engine.VideoInfoService
@@ -69,8 +71,18 @@ class AppRuntime private constructor(
         formatId: String? = null,
         title: String? = null,
         thumbnailUrl: String? = null,
+        referrer: String? = null,
+        suggestedFilename: String? = null,
     ): Result<DownloadRecord> = runCatching {
-        controller.enqueue(rawUrl, mode, formatId = formatId, title = title, thumbnailUrl = thumbnailUrl)
+        controller.enqueue(
+            rawUrl,
+            mode,
+            formatId = formatId,
+            title = title,
+            thumbnailUrl = thumbnailUrl,
+            referrer = referrer,
+            suggestedFilename = suggestedFilename,
+        )
     }
 
     fun autoUpdateYtDlp() {
@@ -166,13 +178,16 @@ class AppRuntime private constructor(
             val logger = DownloadLogger(paths.logsDir)
             val toolLocator = ToolLocator.default(paths)
             val runner = RealCommandRunner()
-            val engine = YtDlpDownloadEngine(
-                runner = runner,
-                toolLocator = toolLocator,
-                logger = logger,
-                ytDlpOverride = { settingsStore.current.ytDlpPath },
-                authProvider = { settingsStore.current.youtubeAuth },
-                cookiesFile = { paths.cookiesFile },
+            val engine = RoutingDownloadEngine(
+                directEngine = DirectHttpDownloadEngine(logger = logger),
+                ytDlpEngine = YtDlpDownloadEngine(
+                    runner = runner,
+                    toolLocator = toolLocator,
+                    logger = logger,
+                    ytDlpOverride = { settingsStore.current.ytDlpPath },
+                    authProvider = { settingsStore.current.youtubeAuth },
+                    cookiesFile = { paths.cookiesFile },
+                ),
             )
             val infoService = VideoInfoService(
                 runner = runner,

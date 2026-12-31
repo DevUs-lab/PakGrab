@@ -68,6 +68,19 @@ class YtDlpArgumentsTest {
     }
 
     @Test
+    fun rejectsFileModeBecauseDirectEngineHandlesFiles() {
+        val error = runCatching {
+            YtDlpArguments.buildDownloadArgs(
+                url = "https://example.com/file.zip",
+                mode = DownloadMode.FILE,
+                outputDir = "/videos",
+            )
+        }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(error!!.message.orEmpty().contains("do not use yt-dlp"))
+    }
+
+    @Test
     fun buildsInfoArgsWithoutDownloading() {
         val args = YtDlpArguments.buildInfoArgs("https://example.com/v")
         assertTrue(args.contains("--dump-single-json"))

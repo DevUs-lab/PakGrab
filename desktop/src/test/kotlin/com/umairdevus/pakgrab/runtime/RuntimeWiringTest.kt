@@ -1,7 +1,10 @@
 package com.umairdevus.pakgrab.runtime
 
 import com.umairdevus.pakgrab.data.AppPaths
+import com.umairdevus.pakgrab.engine.LocalTestServer
+import com.umairdevus.pakgrab.engine.RoutingDownloadEngine
 import com.umairdevus.pakgrab.model.DownloadMode
+import com.umairdevus.pakgrab.model.DownloadStatus
 import com.umairdevus.pakgrab.model.YoutubeAuthMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +39,58 @@ class RuntimeWiringTest {
             runtime.close()
         }
         assertFalse(File(paths.root, "bridge.json").exists())
+    }
+
+    @Test
+    fun routesFileModeToDirectEngineAndCompletesRealDownload() {
+        val server = LocalTestServer()
+        try {
+            val bytes = ByteArray(200 * 1024) { (it % 251).toByte() }
+            server.resources["/file.bin"] = LocalTestServer.Resource(
+                bytes = bytes,
+                contentDisposition = "attachment; filename=\"server.bin\"",
+            )
+            val paths = AppPaths(temp.newFolder("app-data-file"))
+            val runtime = AppRuntime.create(paths)
+            try {
+                val engine = runtime.engine
+                assertTrue(engine is RoutingDownloadEngine)
+                val routing = engine as RoutingDownloadEngine
+                assertTrue(routing.engineFor(DownloadMode.FILE) !== routing.engineFor(DownloadMode.MP4))
+                val downloadDir = temp.newFolder("downloads-file")
+                runtime.settingsStore.update { it.copy(downloadFolder = downloadDir.absolutePath) }
+                val record = runtime.submitUrl(
+                    server.url("/file.bin"),
+                    DownloadMode.FILE,
+                    referrer = "https://example.com/page",
+                    suggestedFilename = "custom.bin",
+                ).getOrThrow()
+                assertEquals(DownloadMode.FILE, record.mode)
+
+                val deadline = System.currentTimeMillis() + 15_000
+                var current = runtime.records.value.first { it.id == record.id }
+                while (current.status != DownloadStatus.COMPLETED &&
+                    current.status != DownloadStatus.FAILED &&
+                    System.currentTimeMillis() < deadline
+                ) {
+                    Thread.sleep(20)
+                    current = runtime.records.value.first { it.id == record.id }
+                }
+                assertEquals(current.errorMessage, DownloadStatus.COMPLETED, current.status)
+                val out = File(downloadDir, "server.bin")
+                assertTrue(out.exists())
+                assertTrue(out.readBytes().contentEquals(bytes))
+                assertEquals(out.absolutePath, current.filePath)
+                assertEquals("https://example.com/page", current.referrer)
+                assertEquals("custom.bin", current.suggestedFilename)
+                assertTrue(server.requests.isNotEmpty())
+                assertTrue(server.requests.all { it.referer == "https://example.com/page" })
+            } finally {
+                runtime.close()
+            }
+        } finally {
+            server.close()
+        }
     }
 
     @Test

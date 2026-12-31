@@ -57,8 +57,13 @@ class DownloadController(
         formatId: String? = null,
         title: String? = null,
         thumbnailUrl: String? = null,
+        referrer: String? = null,
+        suggestedFilename: String? = null,
     ): DownloadRecord {
         val url = UrlValidator.validate(rawUrl)
+        val cleanReferrer = referrer?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { value -> runCatching { UrlValidator.validate(value) }.getOrNull() }
+        val cleanFilename = suggestedFilename?.trim()?.takeIf { it.isNotEmpty() }
         val record = DownloadRecord(
             id = idGenerator(),
             url = url,
@@ -66,6 +71,8 @@ class DownloadController(
             thumbnailUrl = thumbnailUrl,
             mode = mode,
             formatId = formatId,
+            referrer = cleanReferrer,
+            suggestedFilename = cleanFilename,
             status = DownloadStatus.QUEUED,
             createdAt = clock(),
         )
@@ -234,6 +241,8 @@ class DownloadController(
             formatId = record.formatId,
             outputDir = outputDir,
             concurrentFragments = settingsStore.current.fragmentConnections,
+            referrer = record.referrer,
+            suggestedFilename = record.suggestedFilename,
         )
         val listener = object : EngineListener {
             override fun onProgress(update: ProgressUpdate) {

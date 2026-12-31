@@ -92,6 +92,8 @@ object JsonCodec {
         put("thumbnailUrl", record.thumbnailUrl)
         put("mode", record.mode.name)
         put("formatId", record.formatId)
+        put("referrer", record.referrer)
+        put("suggestedFilename", record.suggestedFilename)
         put("filePath", record.filePath)
         put("status", record.status.name)
         put("progressPercent", record.progressPercent)
@@ -110,6 +112,8 @@ object JsonCodec {
         mode = obj.str("mode")?.let { runCatching { DownloadMode.valueOf(it) }.getOrNull() }
             ?: DownloadMode.MP4,
         formatId = obj.str("formatId"),
+        referrer = obj.str("referrer"),
+        suggestedFilename = obj.str("suggestedFilename"),
         filePath = obj.str("filePath") ?: "",
         status = obj.str("status")?.let { runCatching { DownloadStatus.valueOf(it) }.getOrNull() }
             ?: DownloadStatus.QUEUED,
