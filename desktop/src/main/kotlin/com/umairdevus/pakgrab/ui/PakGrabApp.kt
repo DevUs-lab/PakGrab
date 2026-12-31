@@ -93,6 +93,7 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
     var section by remember { mutableStateOf(Section.DOWNLOADS) }
     var urlInput by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(DownloadMode.MP4) }
+    var autoSelectedFile by remember { mutableStateOf(false) }
     var inputError by remember { mutableStateOf<String?>(null) }
     var clipboardSuggestion by remember { mutableStateOf<String?>(null) }
     var infoLoading by remember { mutableStateOf(false) }
@@ -151,10 +152,19 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
         }
     }
 
+    // Direct file links (.zip, .exe, .pdf, media files, ...) switch to File
+    // mode automatically; a manual File choice is kept across link changes.
+    LaunchedEffect(urlInput) {
+        val decision = DownloadInputLogic.modeAfterUrlChange(urlInput, mode, autoSelectedFile)
+        autoSelectedFile = decision.autoSelectedFile
+        if (decision.mode != mode) mode = decision.mode
+    }
+
     // Fetch formats before downloading so only actually available qualities
     // are shown. If metadata cannot be loaded, the download still works with
-    // yt-dlp's sensible Best available default.
-    LaunchedEffect(urlInput) {
+    // yt-dlp's sensible Best available default. Direct file downloads skip
+    // metadata entirely and use the segmented direct engine.
+    LaunchedEffect(urlInput, mode) {
         val raw = urlInput.trim()
         infoLoading = false
         infoError = null
@@ -162,7 +172,7 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
         selectedQuality = null
         fetchedTitle = null
         fetchedThumbnail = null
-        if (raw.isBlank() || runCatching { UrlValidator.validate(raw) }.isFailure) {
+        if (!DownloadInputLogic.shouldFetchInfo(raw, mode)) {
             return@LaunchedEffect
         }
         infoLoading = true
@@ -215,7 +225,10 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
                                 onUrlChange = { urlInput = it; inputError = null },
                                 inputError = inputError,
                                 mode = mode,
-                                onModeChange = { mode = it },
+                                onModeChange = {
+                                    mode = it
+                                    autoSelectedFile = false
+                                },
                                 clipboardSuggestion = clipboardSuggestion,
                                 onUseClipboard = {
                                     urlInput = clipboardSuggestion.orEmpty()
@@ -240,17 +253,15 @@ fun FrameWindowScope.PakGrabApp(runtime: AppRuntime) {
                                 selectedQuality = selectedQuality,
                                 onSelectQuality = { selectedQuality = it },
                                 onDownload = {
-                                    val formatId = if (mode == DownloadMode.MP4) {
-                                        selectedQuality?.formatId
-                                    } else {
-                                        null
-                                    }
+                                    val isFile = mode == DownloadMode.FILE
+                                    val formatId = DownloadInputLogic.formatIdFor(mode, selectedQuality?.formatId)
+                                    val fileTitle = if (isFile) DownloadInputLogic.filePreviewName(urlInput) else null
                                     val submitted = runtime.submitUrl(
                                         rawUrl = urlInput,
                                         mode = mode,
                                         formatId = formatId,
-                                        title = fetchedTitle,
-                                        thumbnailUrl = fetchedThumbnail,
+                                        title = if (isFile) fileTitle else fetchedTitle,
+                                        thumbnailUrl = if (isFile) null else fetchedThumbnail,
                                     )
                                     submitted.fold(
                                         onSuccess = {
@@ -378,6 +389,11 @@ private fun DownloadsScreen(
                 it.status == DownloadStatus.FAILED
         }.sortedBy { it.createdAt }
     }
+    val filePreviewName = if (mode == DownloadMode.FILE) {
+        DownloadInputLogic.filePreviewName(urlInput)
+    } else {
+        null
+    }
     Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -396,15 +412,37 @@ private fun DownloadsScreen(
                         onValueChange = onUrlChange,
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        label = { Text("Video link") },
-                        placeholder = { Text("Paste a video link, or drag and drop it here") },
+                        label = { Text("Video or file link") },
+                        placeholder = { Text("Paste a video or file link, or drag and drop it here") },
                         isError = inputError != null,
                     )
                     OutlinedButton(onClick = onPaste) { Text("Paste") }
                     ModeButton("MP4", mode == DownloadMode.MP4) { onModeChange(DownloadMode.MP4) }
                     ModeButton("MP3", mode == DownloadMode.MP3) { onModeChange(DownloadMode.MP3) }
+                    ModeButton("File", mode == DownloadMode.FILE) { onModeChange(DownloadMode.FILE) }
                     Button(onClick = onDownload, enabled = urlInput.isNotBlank()) {
                         Text("Download")
+                    }
+                }
+                if (mode == DownloadMode.FILE) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "File",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "${filePreviewName ?: "download"} · multiple connections, pause/resume and automatic retry",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 if (mode == DownloadMode.MP4) {
@@ -486,7 +524,7 @@ private fun DownloadsScreen(
         if (queue.isEmpty()) {
             EmptyState(
                 title = "No downloads in the queue",
-                message = "Paste a link above and press Download. MP4 saves video, MP3 saves audio only.",
+                message = "Paste a link above and press Download. MP4 saves video, MP3 saves audio only, File saves any direct file.",
             )
         } else {
             LazyColumn(
@@ -570,13 +608,34 @@ private fun DownloadCard(record: DownloadRecord, runtime: AppRuntime) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = record.title.ifBlank { UrlValidator.host(record.url) },
+                    text = record.title.ifBlank {
+                        if (record.mode == DownloadMode.FILE) {
+                            DownloadInputLogic.filePreviewName(record.url) ?: UrlValidator.host(record.url)
+                        } else {
+                            UrlValidator.host(record.url)
+                        }
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (record.mode == DownloadMode.FILE) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Text(
+                            text = "FILE",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
                 StatusBadge(record.status)
             }
@@ -729,7 +788,13 @@ private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = record.title.ifBlank { UrlValidator.host(record.url) },
+                    text = record.title.ifBlank {
+                        if (record.mode == DownloadMode.FILE) {
+                            DownloadInputLogic.filePreviewName(record.url) ?: UrlValidator.host(record.url)
+                        } else {
+                            UrlValidator.host(record.url)
+                        }
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -752,7 +817,13 @@ private fun HistoryRow(record: DownloadRecord, runtime: AppRuntime) {
                 text = buildString {
                     append(Format.date(record.completedAt ?: record.createdAt))
                     append("  ·  ")
-                    append(record.mode.name)
+                    append(
+                        when (record.mode) {
+                            DownloadMode.MP4 -> "MP4"
+                            DownloadMode.MP3 -> "MP3"
+                            DownloadMode.FILE -> "File"
+                        },
+                    )
                     if (record.filePath.isNotBlank()) {
                         append("  ·  ")
                         append(record.filePath)
