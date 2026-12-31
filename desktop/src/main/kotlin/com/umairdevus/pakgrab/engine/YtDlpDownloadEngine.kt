@@ -19,6 +19,9 @@ data class EngineRequest(
     val formatId: String? = null,
     val outputDir: File,
     val concurrentFragments: Int = 16,
+    val referrer: String? = null,
+    val suggestedFilename: String? = null,
+    val speedLimitBytesPerSec: Long = 0L,
 )
 
 interface EngineListener {
