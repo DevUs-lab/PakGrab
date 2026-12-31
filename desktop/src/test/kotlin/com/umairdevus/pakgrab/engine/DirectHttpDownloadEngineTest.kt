@@ -420,6 +420,96 @@ class DirectHttpDownloadEngineTest {
         val error = listener.error.orEmpty()
         assertTrue(error, error.startsWith("Network error"))
         assertEquals(ErrorKind.NETWORK, ErrorMessages.classify(error))
+        assertTrue(ErrorMessages.friendly(error).contains("Partial files are kept"))
+        assertTrue(ErrorMessages.friendly(error).contains("Retry"))
+    }
+
+    @Test
+    fun midDownloadNetworkLossKeepsPartialAndResumesAfterReconnect() {
+        val bytes = randomBytes(1024 * 1024, 15)
+        val firstServer = LocalTestServer()
+        val port = firstServer.port
+        val dir = temp.newFolder("reconnect")
+        val url = firstServer.url("/big.bin")
+        firstServer.resources["/big.bin"] = LocalTestServer.Resource(
+            bytes = bytes,
+            etag = "\"v1\"",
+            delayPerChunkMs = 20L,
+            chunkSize = 16 * 1024,
+        )
+        val first = RecordingListener()
+        DirectHttpDownloadEngine(
+            logger = DownloadLogger(temp.newFolder()),
+            maxRetries = 1,
+            retryDelayMs = 10L,
+            progressIntervalMs = 10L,
+            minSegmentBytes = 128L * 1024,
+        ).start(request("net-1", url, dir, fragments = 2), first)
+        assertTrue("no progress before server loss", waitUntil { first.progress.any { (it.percent ?: 0.0) > 0.0 } })
+        firstServer.close()
+        assertTrue("download did not fail after server loss", first.await(20))
+        assertEquals(-1, first.exitCode)
+        val error = first.error.orEmpty()
+        assertTrue(error, error.startsWith("Network error"))
+        assertEquals(ErrorKind.NETWORK, ErrorMessages.classify(error))
+
+        val out = File(dir, "big.bin")
+        val part = DirectHttpDownloadEngine.partFileFor(out)
+        val meta = DirectHttpDownloadEngine.metaFileFor(out)
+        assertFalse(out.exists())
+        assertTrue(part.exists())
+        assertTrue(meta.exists())
+        val saved = DirectHttpDownloadEngine.readMeta(meta)
+        assertNotNull(saved)
+        assertTrue(saved!!.segments.sumOf { it.done } > 0L)
+
+        val secondServer = LocalTestServer(port)
+        try {
+            secondServer.resources["/big.bin"] = LocalTestServer.Resource(bytes = bytes, etag = "\"v1\"")
+            val second = RecordingListener()
+            DirectHttpDownloadEngine(
+                logger = DownloadLogger(temp.newFolder()),
+                maxRetries = 2,
+                retryDelayMs = 10L,
+                progressIntervalMs = 10L,
+                minSegmentBytes = 128L * 1024,
+            ).start(request("net-2", url, dir, fragments = 2), second)
+            assertTrue(second.await())
+            assertEquals(0, second.exitCode)
+            assertNull(second.error)
+            assertTrue(out.readBytes().contentEquals(bytes))
+            val served = secondServer.servedBytes.get()
+            assertTrue("resume should reuse partial data, served=$served", served in 1 until bytes.size.toLong())
+            assertFalse(part.exists())
+            assertFalse(meta.exists())
+        } finally {
+            secondServer.close()
+        }
+    }
+
+    @Test
+    fun midDownload403FailsFastWithVpnMessageWithoutRetry() = withServer { server ->
+        server.resources["/file.bin"] = LocalTestServer.Resource(
+            bytes = randomBytes(64 * 1024, 16),
+            failFirstRangeRequests = 1,
+            failFirstRangeStatus = 403,
+        )
+        val dir = temp.newFolder("mid403")
+        val listener = RecordingListener()
+        engine(maxRetries = 3, retryDelayMs = 10, minSegmentBytes = 1L shl 20).start(
+            request("mid403", server.url("/file.bin"), dir, fragments = 1),
+            listener,
+        )
+        assertTrue(listener.await())
+        assertEquals(-1, listener.exitCode)
+        val error = listener.error.orEmpty()
+        assertTrue(error, error.contains("403"))
+        assertTrue(error, error.contains("blocked"))
+        assertEquals(ErrorKind.VPN_OR_BLOCKED, ErrorMessages.classify(error))
+        assertTrue(ErrorMessages.friendly(error, vpnActive = true).contains("split tunneling"))
+        assertTrue(ErrorMessages.friendly(error, vpnActive = false).contains("split tunneling"))
+        val rangeRequests = server.requests.filter { it.range != null && it.range != "bytes=0-0" }
+        assertEquals(1, rangeRequests.size)
     }
 
     @Test

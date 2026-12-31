@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /** Tiny local HTTP server for direct-download tests; no internet needed. */
-internal class LocalTestServer : AutoCloseable {
+internal class LocalTestServer(port: Int = 0) : AutoCloseable {
 
     class Resource(
         var bytes: ByteArray,
@@ -44,7 +44,7 @@ internal class LocalTestServer : AutoCloseable {
     val maxConcurrentRangeResponses = AtomicInteger(0)
 
     private val executor = Executors.newCachedThreadPool()
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
 
     init {
         server.executor = executor
@@ -52,7 +52,8 @@ internal class LocalTestServer : AutoCloseable {
         server.start()
     }
 
-    val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
+    val port: Int get() = server.address.port
+    val baseUrl: String get() = "http://127.0.0.1:$port"
 
     fun url(path: String): String = baseUrl + path
 

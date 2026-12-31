@@ -2,8 +2,10 @@ package com.umairdevus.pakgrab.queue
 
 import com.umairdevus.pakgrab.data.DownloadStore
 import com.umairdevus.pakgrab.data.SettingsStore
+import com.umairdevus.pakgrab.engine.DirectHttpDownloadEngine
 import com.umairdevus.pakgrab.engine.DownloadEngine
 import com.umairdevus.pakgrab.engine.EngineHandle
+import com.umairdevus.pakgrab.engine.LocalTestServer
 import com.umairdevus.pakgrab.engine.EngineListener
 import com.umairdevus.pakgrab.engine.EngineRequest
 import com.umairdevus.pakgrab.engine.ProgressUpdate
@@ -20,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicInteger
 
 class DownloadControllerTest {
@@ -328,6 +331,66 @@ class DownloadControllerTest {
         )
         assertEquals(DownloadStatus.PAUSED, store.get(active.id)!!.status)
         assertTrue(engine.requests.isEmpty())
+    }
+
+    @Test
+    fun fileDownloadAutoResumesWhenServerComesBackAfterNetworkError() {
+        val downloadDir = temp.newFolder("reconnect-downloads")
+        val store = DownloadStore(File(temp.root, "reconnect-history.json"))
+        val settings = SettingsStore(File(temp.root, "reconnect-settings.json"))
+        settings.update { it.copy(downloadFolder = downloadDir.absolutePath) }
+        val engine = DirectHttpDownloadEngine(
+            logger = DownloadLogger(temp.newFolder("reconnect-logs")),
+            maxRetries = 0,
+            retryDelayMs = 10L,
+            progressIntervalMs = 10L,
+        )
+        val controller = DownloadController(
+            store = store,
+            settingsStore = settings,
+            engine = engine,
+            logger = DownloadLogger(temp.newFolder("reconnect-controller-logs")),
+            defaultDownloadDir = { downloadDir },
+            idGenerator = { "reconnect-1" },
+        )
+        val port = ServerSocket(0).use { it.localPort }
+        val url = "http://127.0.0.1:$port/file.bin"
+        val record = controller.enqueue(url, DownloadMode.FILE)
+        val deadline = System.currentTimeMillis() + 15_000
+        var current = store.get(record.id)!!
+        while (current.status == DownloadStatus.DOWNLOADING || current.status == DownloadStatus.QUEUED) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("download did not fail in time")
+            Thread.sleep(20)
+            current = store.get(record.id)!!
+        }
+        assertEquals(DownloadStatus.FAILED, current.status)
+        assertTrue(
+            current.errorMessage.orEmpty(),
+            current.errorMessage.orEmpty().startsWith("Network error"),
+        )
+
+        val bytes = ByteArray(128 * 1024) { (it % 239).toByte() }
+        val server = LocalTestServer(port)
+        try {
+            server.resources["/file.bin"] = LocalTestServer.Resource(bytes = bytes)
+            controller.onNetworkRegained()
+            val resumeDeadline = System.currentTimeMillis() + 15_000
+            current = store.get(record.id)!!
+            while (current.status != DownloadStatus.COMPLETED && current.status != DownloadStatus.FAILED) {
+                if (System.currentTimeMillis() > resumeDeadline) {
+                    throw AssertionError("download did not finish after reconnect: ${current.status} ${current.errorMessage}")
+                }
+                Thread.sleep(20)
+                current = store.get(record.id)!!
+            }
+            assertEquals(current.errorMessage, DownloadStatus.COMPLETED, current.status)
+            val out = File(downloadDir, "file.bin")
+            assertTrue(out.exists())
+            assertTrue(out.readBytes().contentEquals(bytes))
+            assertEquals(out.absolutePath, current.filePath)
+        } finally {
+            server.close()
+        }
     }
 
     @Test
