@@ -262,8 +262,11 @@ commit hash and test evidence to the log in section 7.
   finished with matching SHA-256)
 
 ### Phase D — Finish
-- [ ] D1 Update README, website, CHANGELOG and release notes for Plan 2
-  features (no version tag/publish without owner approval).
+- [x] D1 Update README, website, CHANGELOG and release notes for Plan 2
+  features (no version tag/publish without owner approval). (commit a8bb038;
+  README features/install/limits, website copy/cards/FAQ, CHANGELOG
+  `[Unreleased]` section, draft `docs/release-notes-v0.2.0.md`, extension
+  native-messaging README; version strings, tags and builds untouched)
 - [ ] D2 Full regression: desktop `test` + build, extension `test`/`verify`/
   `package`, Android `testDebugUnitTest`/`lintDebug`/`assembleDebug` (+
   connected tests if device attached); ask owner for manual browser/device
@@ -481,3 +484,17 @@ commit hash and test evidence to the log in section 7.
   failed chunk (server saw a fresh request without a resume offset), so
   "resume" here means the download job re-ran and completed with the correct
   file, not byte-offset continuation.
+- 2027-01-01: D1 done (commit a8bb038). Docs-only job; no version bump, tag or
+  publish. Updated `README.md` (video and file downloader, Plan 2 features,
+  install steps, extension capture/menus and honest limits, `plan2.md` in the
+  project tree), `website/index.html` (title/meta/JSON-LD, hero, File pill,
+  new "Any file, not just video" and "Download capture & right-click" cards,
+  extension bullets, steps and FAQ; download section now states latest
+  pre-release is v0.1.0 and Plan 2 features are in source for the next
+  pre-release), `CHANGELOG.md` (`[Unreleased]` Plan 2 section with added,
+  changed and known limitations), new draft
+  `docs/release-notes-v0.2.0.md` (marked not released yet; expected v0.2.0
+  artifact names, install steps, limits, owner test checklist), and
+  `extension/native-messaging/README.md` (message fields, capture toggle,
+  right-click menus and test steps). Version strings in Gradle/manifest/
+  website/README were intentionally left at v0.1.0 until owner approval.
