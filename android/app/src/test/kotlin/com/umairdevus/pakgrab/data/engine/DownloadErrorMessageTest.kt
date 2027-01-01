@@ -115,6 +115,45 @@ class DownloadErrorMessageTest {
     }
 
     @Test
+    fun directFileNetworkErrorsAreClassifiedAsNetwork() {
+        val rawMessages = listOf(
+            "ERROR: unable to download video data: <urlopen error [Errno 104] Connection reset by peer>",
+            "ERROR: unable to download video data: <urlopen error [Errno -3] Temporary failure in name resolution>",
+            "ERROR: unable to download video data: <urlopen error [Errno 8] nodename nor servname provided, or not known>",
+            "ERROR: unable to download video data: Failed to establish a new connection: [Errno 111] Connection refused",
+            "ERROR: unable to download video data: EOF occurred in violation of protocol",
+            "ERROR: unable to download video data: RemoteDisconnected: Remote end closed connection without response",
+            "ERROR: unable to download video data: HTTP Error 503: Service Unavailable",
+            "ERROR: unable to download video data: HTTP Error 502: Bad Gateway",
+            "ERROR: unable to download video data: HTTP Error 500: Internal Server Error",
+            "ERROR: unable to download video data: HTTP Error 504: Gateway Timeout",
+            "ERROR: unable to download video data: <urlopen error [Errno 101] Network is unreachable>",
+        )
+        rawMessages.forEach { raw ->
+            assertEquals(raw, DownloadErrorKind.NETWORK, DownloadErrorMessages.classify(raw))
+            val message = DownloadErrorMessages.userMessage(raw)
+            assertTrue(message.contains("Network problem"))
+            assertTrue(message.contains("Partial files are kept"))
+        }
+    }
+
+    @Test
+    fun directFile403UsesVpnAwareMessageBut404StaysGeneric() {
+        val forbidden = "ERROR: unable to download video data: HTTP Error 403: Forbidden"
+        assertEquals(DownloadErrorKind.VPN_OR_BLOCKED, DownloadErrorMessages.classify(forbidden))
+        val active = DownloadErrorMessages.userMessage(forbidden, vpnActive = true)
+        assertTrue(active.contains("VPN appears to be active"))
+        assertTrue(active.contains("split tunneling"))
+        val inactive = DownloadErrorMessages.userMessage(forbidden, vpnActive = false)
+        assertTrue(inactive.contains("site blocked the connection"))
+        assertFalse(inactive.contains("VPN appears to be active"))
+
+        val notFound = "ERROR: unable to download video data: HTTP Error 404: Not Found"
+        assertEquals(DownloadErrorKind.UNKNOWN, DownloadErrorMessages.classify(notFound))
+        assertEquals(notFound, DownloadErrorMessages.userMessage(notFound))
+    }
+
+    @Test
     fun blockedMessageMentionsActiveVpnAndSplitTunnelingOnlyWhenVpnIsActive() {
         val raw = "HTTP Error 403: Forbidden"
         val active = DownloadErrorMessages.userMessage(raw, vpnActive = true)

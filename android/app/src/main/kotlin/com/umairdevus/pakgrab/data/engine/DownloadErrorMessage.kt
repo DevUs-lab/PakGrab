@@ -85,7 +85,14 @@ object DownloadErrorMessages {
                 lower.contains("unable to connect") || lower.contains("connection") ||
                 lower.contains("network") || lower.contains("name resolution") ||
                 lower.contains("temporary failure") || lower.contains("no route to host") ||
-                lower.contains("remote end closed connection") ->
+                lower.contains("remote end closed connection") ||
+                lower.contains("failed to establish a new connection") ||
+                lower.contains("name or service not known") ||
+                lower.contains("nodename nor servname") ||
+                lower.contains("no address associated with hostname") ||
+                lower.contains("eof occurred") ||
+                lower.contains("remote disconnected") ||
+                Regex("""http error 5\d\d""").containsMatchIn(lower) ->
                 DownloadErrorKind.NETWORK
             else -> DownloadErrorKind.UNKNOWN
         }
