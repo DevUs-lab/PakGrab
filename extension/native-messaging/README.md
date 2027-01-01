@@ -6,6 +6,14 @@ with `--native-host`; the app then reads length-prefixed JSON on stdin and
 writes replies on stdout only. The native-host process finds the running app
 through `bridge.json` in the PakGrab app-data folder and a random per-run token.
 
+Download messages are `{ "action": "download", "url": "...", "mode"?: "video" | "file" | "auto", "referrer"?: "...", "filename"?: "..." }`.
+`mode` defaults to `video`; `auto` picks the desktop File mode for direct file
+links and MP4 otherwise. `referrer` must be an http/https URL and `filename`
+is a single sanitized path segment. The extension also has a popup
+**Capture browser downloads** toggle (on by default) and right-click menus for
+links, media and pages; the browser download is cancelled only after PakGrab
+accepts it.
+
 The extension ID is fixed in `extension/src/manifest.json` (public `key`):
 
 - Chrome, Edge, Brave, Chromium: `himefljaniiinhkedhbgeagiidmicoeh`
@@ -81,6 +89,12 @@ installed somewhere else, pass `-DesktopBinary` (Windows) or the binary path
 
 1. Open the PakGrab desktop app.
 2. Open any normal web page with a video, or click the PakGrab toolbar icon.
-3. Press **Download**. The app should show the new download in its queue.
-4. If the app is closed, the extension shows a message to open PakGrab. If the
+3. Press the **Download** button over the video or **Download this page** in the
+   popup. The app should show the new download in its queue.
+4. Right-click a link, media element or page and try the three **Download … with
+   PakGrab** menus.
+5. With **Capture browser downloads** enabled in the popup (default on), start a
+   normal browser download. PakGrab should take it over and the browser copy
+   should be cancelled. With the app closed, the browser download should stay.
+6. If the app is closed, the extension shows a message to open PakGrab. If the
    native host is not installed, it shows a link to download PakGrab.

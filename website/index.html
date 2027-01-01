@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PakGrab — Fast, private video downloader for Android, Windows and Linux</title>
-  <meta name="description" content="PakGrab is a free, open-source video downloader for Android, Windows and Linux, plus a browser extension. Paste a link, pick MP4 or MP3, and download with resume support. PakGrab by Umair Saeed." />
+  <title>PakGrab — Fast, private video and file downloader for Android, Windows and Linux</title>
+  <meta name="description" content="PakGrab is a free, open-source video and file downloader for Android, Windows and Linux, plus a browser extension. Save videos as MP4 or MP3, grab any direct file with multi-connection segmented downloads, capture browser downloads and use right-click menus. PakGrab by Umair Saeed." />
   <meta name="theme-color" content="#1A7A4A" />
   <meta name="author" content="Umair Saeed" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="PakGrab — Fast, private video downloader" />
-  <meta property="og:description" content="Free, open-source video downloader for Android, Windows and Linux, plus a browser extension. No accounts, no tracking." />
+  <meta property="og:title" content="PakGrab — Fast, private video and file downloader" />
+  <meta property="og:description" content="Free, open-source video and file downloader for Android, Windows and Linux, plus a browser extension. No accounts, no tracking." />
   <meta property="og:image" content="assets/icon512.png" />
   <link rel="icon" href="assets/favicon.ico" sizes="any" />
   <link rel="stylesheet" href="styles.css" />
@@ -20,7 +20,7 @@
     "name": "PakGrab",
     "operatingSystem": "Android, Windows, Linux",
     "applicationCategory": "MultimediaApplication",
-    "description": "Fast, private video downloader for Android, Windows and Linux with a browser extension.",
+    "description": "Fast, private video and file downloader for Android, Windows and Linux with a browser extension.",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
     "author": { "@type": "Person", "name": "Umair Saeed", "email": "umairdevus@gmail.com", "address": { "@type": "PostalAddress", "addressCountry": "Pakistan" } }
@@ -54,10 +54,10 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <p class="eyebrow">Free &amp; open source · GPL-3.0</p>
-          <h1>Save videos fast.<br /><span>Keep your privacy.</span></h1>
+          <h1>Save videos and files fast.<br /><span>Keep your privacy.</span></h1>
           <p class="lead">
-            PakGrab downloads videos from thousands of sites on Android, Windows and Linux.
-            Paste a link or share it to PakGrab, choose MP4 or MP3, and let it run in the background.
+            PakGrab downloads videos and any direct file on Android, Windows and Linux.
+            Paste, share, capture or right-click a link, choose MP4, MP3 or File, and let fast resumable downloads run in the background.
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="#download">Download PakGrab</a>
@@ -77,10 +77,11 @@
               <span class="mock-title">PakGrab</span>
             </div>
             <div class="mock-body">
-              <div class="mock-url">https://example.com/watch?v=…</div>
+              <div class="mock-url">https://example.com/files/archive.zip</div>
               <div class="mock-actions">
-                <span class="mock-pill active">MP4</span>
+                <span class="mock-pill">MP4</span>
                 <span class="mock-pill">MP3</span>
+                <span class="mock-pill active">File</span>
                 <span class="mock-btn">Download</span>
               </div>
               <div class="mock-card">
@@ -119,12 +120,17 @@
               <img class="feature-icon" src="assets/icon128.png" alt="" width="44" height="44" loading="lazy" decoding="async" />
             </picture>
             <h3>One tap from Share</h3>
-            <p>Share a video link to PakGrab on Android and a clean bottom sheet opens with title, quality, MP4 or MP3.</p>
+            <p>Share a video or direct file link to PakGrab on Android. Videos open a clean sheet with quality, MP4 or MP3; file links show a Direct file card and download straight away.</p>
           </article>
           <article class="feature-card reveal">
             <div class="feature-badge" aria-hidden="true">⚡</div>
             <h3>Fast and resumable</h3>
-            <p>Parallel downloads, concurrent fragments and partial-file resume keep speed high even on shaky connections.</p>
+            <p>Segmented multi-connection downloads for files, concurrent fragments for video, resumable partial files and retries that pick up when the network returns. Cap the speed in desktop Settings when you need bandwidth.</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-badge" aria-hidden="true">📦</div>
+            <h3>Any file, not just video</h3>
+            <p>Grab archives, documents, installers, disk images and more. Direct links are detected automatically and downloaded by a segmented HTTP engine with safe names and atomic finalize.</p>
           </article>
           <article class="feature-card reveal">
             <div class="feature-badge" aria-hidden="true">🛡️</div>
@@ -146,6 +152,11 @@
             <h3>Browser extension</h3>
             <p>A Download button appears over videos on web pages and sends the link straight to the desktop app.</p>
           </article>
+          <article class="feature-card reveal">
+            <div class="feature-badge" aria-hidden="true">🖱️</div>
+            <h3>Download capture &amp; right-click</h3>
+            <p>Let the extension hand regular browser downloads to PakGrab, or right-click any link, video, audio or page to send it over. The browser keeps its copy if PakGrab is closed.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -153,9 +164,9 @@
     <section class="download section section-alt" id="download">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Download v0.1.0</p>
+          <p class="eyebrow">Download</p>
           <h2>Pick your platform</h2>
-          <p class="section-lead">Free and open source. All downloads are on the GitHub Release page with SHA-256 checksums.</p>
+          <p class="section-lead">Free and open source. Current release builds are on the GitHub Releases page with SHA-256 checksums; the latest pre-release is v0.1.0. Plan 2 file and capture features are in the source tree for the next pre-release.</p>
         </div>
         <div class="download-grid">
           <article class="download-card reveal">
@@ -196,14 +207,18 @@
           <p class="eyebrow">Browser extension</p>
           <h2>A Download button on every video</h2>
           <p class="section-lead">
-            The PakGrab extension adds a small green Download button on top of videos on web pages.
-            Click it and the link goes to the desktop app through Native Messaging — no local server,
-            no tracking, no external requests from the page.
+            The PakGrab extension adds a small green Download button on top of videos on web pages,
+            captures regular browser downloads when you want it to, and adds right-click menus for
+            links, media and pages. Everything goes to the desktop app through Native Messaging —
+            no local server, no tracking, no external requests from the page.
           </p>
           <ul class="check-list">
             <li>Works in Chrome, Edge, Brave and Firefox</li>
             <li>Compatible with Brave Shields on or off</li>
+            <li>Capture browser downloads toggle, on by default</li>
+            <li>Right-click: download a link, media or the page</li>
             <li>Only talks to the PakGrab desktop app</li>
+            <li>Browser keeps its download when the app is closed</li>
             <li>Shows an install link when the desktop app is missing</li>
           </ul>
           <div class="cta-row">
@@ -235,18 +250,18 @@
         <ol class="steps-grid">
           <li class="step-card reveal">
             <span class="step-number">1</span>
-            <h3>Paste or share a link</h3>
-            <p>Copy a video URL, drag it onto the desktop app, or share it to PakGrab on Android. Clipboard detection suggests links for you.</p>
+            <h3>Paste, share or right-click a link</h3>
+            <p>Copy a video or file URL, drag it onto the desktop app, share it to PakGrab on Android, or send it from the extension's right-click menu. Clipboard detection suggests links for you.</p>
           </li>
           <li class="step-card reveal">
             <span class="step-number">2</span>
-            <h3>Choose MP4 or MP3</h3>
-            <p>Pick video or audio only. PakGrab picks the best available formats automatically, or use the Android quality picker.</p>
+            <h3>Choose MP4, MP3 or File</h3>
+            <p>Pick video, audio only, or any direct file. Direct links switch to File automatically on desktop; Android videos keep the quality picker, and file links go straight to download.</p>
           </li>
           <li class="step-card reveal">
             <span class="step-number">3</span>
             <h3>Watch it finish</h3>
-            <p>Follow progress, speed and time left. Pause, resume, retry or cancel anytime. Finished files are saved to your chosen folder.</p>
+            <p>Follow progress, speed and time left. Pause, resume, retry or cancel anytime. Cap the speed in desktop Settings when needed. Finished files are saved to your chosen folder.</p>
           </li>
         </ol>
       </div>
@@ -264,8 +279,12 @@
             <p>DRM-protected services such as Netflix and Prime Video are not supported. PakGrab never bypasses DRM and tells you when a video is protected.</p>
           </article>
           <article class="faq-card">
+            <h3>Any file, not only video</h3>
+            <p>Paste, share or right-click a direct link to a zip, pdf, installer, image and more. On desktop the segmented engine uses multiple connections when the server supports Range requests, and resumes partial files after pause or network loss.</p>
+          </article>
+          <article class="faq-card">
             <h3>VPN blocks</h3>
-            <p>Some sites block VPN IP addresses. If a site refuses to load or returns 403, try another VPN server or exclude PakGrab with split tunneling.</p>
+            <p>Some sites block VPN IP addresses. If a site refuses to load or returns 403, try another VPN server or exclude PakGrab with split tunneling. Network drops keep the download retryable so it can resume when the connection returns.</p>
           </article>
           <article class="faq-card">
             <h3>Only download what you may</h3>
@@ -277,7 +296,7 @@
           </article>
           <article class="faq-card">
             <h3>Errors and logs</h3>
-            <p>Every failed download explains the problem in plain language and has a “Copy log” button with private tokens removed from links.</p>
+            <p>Every failed download explains the problem in plain language: blocked VPN, network drop with resume, DRM or rate limit. A “Copy log” button shares details with private tokens removed from links.</p>
           </article>
           <article class="faq-card">
             <h3>Open source</h3>

@@ -1,6 +1,6 @@
 # PakGrab
 
-A fast, open-source, private video downloader for Android, Windows and Linux, plus a browser extension.
+A fast, open-source, private video and file downloader for Android, Windows and Linux, plus a browser extension.
 
 **Developer:** Umair Saeed · **Email:** umairdevus@gmail.com · **Country:** Pakistan
 
@@ -16,6 +16,17 @@ PakGrab is free software under the [GPL-3.0 License](LICENSE). No accounts, no a
 | Website | Static HTML/CSS/JS | `website/` |
 | Docs and release notes | Markdown | `docs/` |
 
+## Features
+
+- **Every file and every video:** video pages use yt-dlp (MP4/MP3 and quality selection); direct links (archives, documents, installers, disk images, audio, video, images, fonts) use the file path or the desktop direct HTTP engine.
+- **Desktop File mode and direct engine:** File mode auto-selects for direct-file links; segmented Range downloads use up to the configured concurrent connections, keep resumable `.pakgrab-part` + metadata files, retry transient failures, respect `Content-Disposition` names and use atomic finalize. Server without Range support falls back to single-stream.
+- **Desktop speed limit:** Settings → Speed limit (Unlimited or 256 KB/s to 10 MB/s) applies to both yt-dlp and direct file downloads.
+- **Browser extension capture and menus (desktop app required):** The popup checkbox **Capture browser downloads** (on by default) hands browser downloads to PakGrab and cancels the browser copy only after PakGrab accepts it; otherwise the browser keeps the download. Right-click menus add **Download link with PakGrab**, **Download media with PakGrab** and **Download this page with PakGrab**. The video overlay Download button still works.
+- **Android universal links:** Share a video or a direct file link to PakGrab; direct files show a **Direct file** card with the URL filename and skip video metadata fetch. Downloads pass `--http-chunk-size 10M`, save the URL extension/name correctly, show VPN-aware 403 messages and classify network errors as retryable so the queue resumes when connectivity returns.
+- **VPN-aware behaviour:** blocked connections (including HTTP 403 with an active VPN) explain the VPN/split-tunneling option; network failures keep the download retryable; PakGrab never bypasses DRM.
+
+The source tree includes the Plan 2 universal-downloader features listed above, planned for the next pre-release. The **current published builds are v0.1.0**; see [CHANGELOG.md](CHANGELOG.md) and the draft [Plan 2 release notes](docs/release-notes-v0.2.0.md). Version bumps, tags and new builds are made only with owner approval.
+
 ## Install (v0.1.0)
 
 All downloads are attached to the GitHub Releases page with `SHA256SUMS.txt`. These builds are **pre-release** until the owner tests them on real devices.
@@ -25,7 +36,7 @@ All downloads are attached to the GitHub Releases page with `SHA256SUMS.txt`. Th
 1. Download `PakGrab-v0.1.0-android-universal.apk` from Releases.
 2. On Android 7.0+, allow “Install unknown apps” for your browser or file manager.
 3. Open the APK and install it.
-4. Share a video link to PakGrab from any app, or paste a link on the main screen.
+4. Share a video or direct file link to PakGrab from any app, or paste a link on the main screen. Direct file links show a **Direct file** card and the **Download file** button (in source builds with Plan 2).
 
 A signed release APK only exists when the repository signing secrets are configured (see [docs/keystore-setup.md](docs/keystore-setup.md)). **Never install or publish a debug-signed APK as a public release.**
 
@@ -33,7 +44,7 @@ A signed release APK only exists when the repository signing secrets are configu
 
 1. Download the MSI (or EXE) from Releases. The installer is unsigned for now, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
 2. Run the installer. PakGrab installs with yt-dlp, FFmpeg and Deno included.
-3. Paste a link, drop it onto the window, or use the clipboard suggestion. Pick MP4 or MP3 and press **Download**.
+3. Paste a link, drop it onto the window, or use the clipboard suggestion. Pick MP4, MP3 or File and press **Download**. Direct file links auto-select File (in source builds with Plan 2). Use **Settings → Speed limit** to cap download speed.
 
 Requires Windows 10/11 x64 and a JDK-free runtime (bundled by the installer).
 
@@ -56,9 +67,9 @@ AppImage may need FUSE 2 (`sudo apt install libfuse2`). Bundled tools are includ
 3. Unzip `pakgrab-extension-chrome.zip` (Chrome/Edge/Brave) or `pakgrab-extension-firefox.zip` (Firefox).
 4. **Chrome/Edge/Brave:** open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), enable **Developer mode**, click **Load unpacked** and select the unzipped folder.
 5. **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select `manifest.json` inside the unzipped folder.
-6. Restart the browser. Open a page with a video and click the **Download** button shown over the video, or click the PakGrab toolbar icon.
+6. Restart the browser. Open a page with a video and click the **Download** button shown over the video, click the PakGrab toolbar icon, use the right-click menus (**Download link with PakGrab**, **Download media with PakGrab**, **Download this page with PakGrab**), or let **Capture browser downloads** (popup checkbox, on by default, in source builds with Plan 2) hand browser downloads to PakGrab. The browser keeps its copy if PakGrab is not running; the PakGrab copy replaces it only when the app accepts the download.
 
-The extension sends only the validated http/https page URL to the desktop app through the native host. It makes no external requests from web pages and collects no data.
+The extension sends only validated http/https URLs (plus an optional mode, page referrer and single-segment filename) to the desktop app through the native host. It makes no external requests from web pages and collects no data.
 
 ## Build from source
 
@@ -142,6 +153,10 @@ All icons are generated from the master SVG `icon-concepts/selected.svg` by `ico
 - Download only content you own or have permission to save. Some sites, including YouTube, restrict downloading in their terms.
 - Windows installers are unsigned, so SmartScreen may warn until code signing is added.
 - Firefox extension is loaded temporarily until Mozilla Add-ons signing is set up.
+- Segmented multi-connection direct downloads require the server to support HTTP Range requests; servers without Range support use a single connection.
+- Browser download capture and context menus require the desktop app and the native messaging host; if PakGrab is closed or the host is missing, the browser keeps its own download.
+- Android direct-file downloads use yt-dlp's generic extractor, so a site that blocks yt-dlp also blocks that direct link; the desktop direct HTTP engine is the fallback for tough links.
+- Not included yet: site grabber, batch “download all links”, scheduler, automatic category folders, FTP/SFTP, torrents.
 
 ## CI and releases
 
@@ -174,6 +189,7 @@ pakgrab/
 ├─ assets/      Master icons (ICO, SVG, PNG sizes)
 ├─ .github/     GitHub Actions workflows
 ├─ plan.md      Project plan and progress
+├─ plan2.md     Plan 2 universal downloader plan and progress
 ├─ CHANGELOG.md
 └─ LICENSE      GPL-3.0
 ```
