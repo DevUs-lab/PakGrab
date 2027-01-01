@@ -267,10 +267,13 @@ commit hash and test evidence to the log in section 7.
   README features/install/limits, website copy/cards/FAQ, CHANGELOG
   `[Unreleased]` section, draft `docs/release-notes-v0.2.0.md`, extension
   native-messaging README; version strings, tags and builds untouched)
-- [ ] D2 Full regression: desktop `test` + build, extension `test`/`verify`/
+- [x] D2 Full regression: desktop `test` + build, extension `test`/`verify`/
   `package`, Android `testDebugUnitTest`/`lintDebug`/`assembleDebug` (+
   connected tests if device attached); ask owner for manual browser/device
-  checks.
+  checks. (commit 94ee3f7; desktop 149 tests, extension 33 tests + verify +
+  package, Android unit 140 tests + lint/assemble/androidTest compile + 20
+  connected instrumentation tests on Infinix X6837 passed; details in
+  progress log)
 
 ## 7. Progress log
 
@@ -498,3 +501,31 @@ commit hash and test evidence to the log in section 7.
   `extension/native-messaging/README.md` (message fields, capture toggle,
   right-click menus and test steps). Version strings in Gradle/manifest/
   website/README were intentionally left at v0.1.0 until owner approval.
+- 2027-01-01: D2 done (commit 94ee3f7). Full regression passed:
+  - Desktop: `.\gradlew.bat test assemble` -> 149 tests, 0 failures/errors,
+    assemble OK.
+  - Extension: `npm test` -> 33 tests pass; `npm run verify` OK;
+    `npm run package` builds the Chrome/Edge/Brave and Firefox zips.
+  - Android: `testDebugUnitTest` -> 140 tests, 0 failures/errors;
+    `lintDebug`, `assembleDebug`, `compileDebugAndroidTestKotlin` and
+    `connectedDebugAndroidTest` all pass; 20 connected instrumentation tests
+    passed on the attached Infinix X6837 (Android 13): ShareFlowTest 10,
+    DatabaseTest 9, PauseResumeTest 1.
+  - Connected-test fixes: `ShareFlowTest` no longer launches a live
+    `ShareActivity` in a class-wide rule (removed the class-level
+    `ActivityScenarioRule`, launch the sheet only in its own test, and observe
+    finish-on-create activities through the lifecycle monitor so the assertion
+    does not race with `onActivity` on a destroyed activity). `PauseResumeTest`
+    exposed a real foreground-service race: `DownloadQueue.pause()` called
+    `stopService` while the `startForegroundService` request was still pending,
+    which Android reported as `ForegroundServiceDidNotStartInTimeException` and
+    killed the app. `DownloadService` now defers a stop requested before its
+    `onCreate` has called `startForeground` (and a new start request clears the
+    deferred stop), and the queue routes stops through that helper. The full
+    Android run now passes from a clean install.
+  - Manual checks still available to the owner if wanted (not blocking the
+    automated regression): real-browser capture cancel+erase with the desktop
+    app running, native context-menu click via GUI, and Firefox (not
+    installed). Earlier device/browser smoke evidence is recorded in B4 and
+    C1-C3, including the Android byte-offset resume caveat and OEM freeze
+    caveat.
