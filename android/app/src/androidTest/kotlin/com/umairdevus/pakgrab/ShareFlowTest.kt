@@ -1,13 +1,17 @@
 package com.umairdevus.pakgrab
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.umairdevus.pakgrab.ShareIntentHandler.ShareResult
 import com.umairdevus.pakgrab.data.model.DownloadRecord
 import com.umairdevus.pakgrab.data.model.DownloadStatus
@@ -22,6 +26,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 /**
@@ -50,22 +57,12 @@ class ShareFlowTest {
     val hiltRule = HiltAndroidRule(this)
 
     /**
-     * Real device-level launch of [ShareActivity] with a valid shared URL.
-     * The activity runs its full Valid branch: it composes DownloadBottomSheet
-     * (instead of toasting and finishing), and the sheet fetches video info
-     * over the network in the background.
+     * Compose assertions for [shareActivityWithValidUrlComposesTheBottomSheet],
+     * which launches [ShareActivity] itself. Launching the sheet in a
+     * class-wide rule would start a metadata fetch and leave a live
+     * [ShareActivity] behind for every unrelated test in this class.
      */
     @get:Rule(order = 1)
-    val sheetActivityScenarioRule: ActivityScenarioRule<ShareActivity> =
-        ActivityScenarioRule(
-            Intent(ApplicationProvider.getApplicationContext(), ShareActivity::class.java).apply {
-                action = Intent.ACTION_SEND
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, SHEET_URL)
-            }
-        )
-
-    @get:Rule(order = 2)
     val sheetComposeRule = createEmptyComposeRule()
 
     @Inject
@@ -204,31 +201,28 @@ class ShareFlowTest {
 
     @Test
     fun shareActivityFinishesItselfForNonUrlShareText() {
-        val scenario: ActivityScenario<ShareActivity> =
-            ActivityScenario.launch(Intent(context, ShareActivity::class.java).apply {
-                action = Intent.ACTION_SEND
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, "not a url at all")
-            })
+        val activity = launchAndWaitForDestroyed("not a url at all")
 
-        scenario.onActivity { activity ->
-            assertTrue(
-                "ShareActivity must finish itself for text that is not a URL",
-                activity.isFinishing
-            )
-        }
-        scenario.close()
+        assertTrue(
+            "ShareActivity must finish itself for text that is not a URL",
+            activity.isFinishing
+        )
     }
 
     @Test
     fun shareActivityWithValidUrlComposesTheBottomSheet() {
-        // The compose rule launched ShareActivity with an ACTION_SEND intent
-        // carrying a valid URL, so the activity took the Valid branch.  The
-        // sheet must therefore be composed in some state; which one depends
-        // on the network fetch, so only existence of the sheet content node
-        // is asserted here.
-        sheetComposeRule.waitForIdle()
-        sheetComposeRule.onNodeWithTag("download_sheet_content").assertExists()
+        // Launch ShareActivity with an ACTION_SEND intent carrying a valid
+        // URL so the activity takes the Valid branch.  The sheet must be
+        // composed in some state; which one depends on the metadata fetch,
+        // so only existence of the sheet content node is asserted here.
+        val scenario: ActivityScenario<ShareActivity> =
+            ActivityScenario.launch(shareActivityIntent(SHEET_URL))
+        try {
+            sheetComposeRule.waitForIdle()
+            sheetComposeRule.onNodeWithTag("download_sheet_content").assertExists()
+        } finally {
+            scenario.close()
+        }
     }
 
     @Test
@@ -239,20 +233,12 @@ class ShareFlowTest {
             status = DownloadStatus.DOWNLOADING,
         ))
 
-        val scenario: ActivityScenario<ShareActivity> =
-            ActivityScenario.launch(Intent(context, ShareActivity::class.java).apply {
-                action = Intent.ACTION_SEND
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, ACTIVITY_ACTIVE_URL)
-            })
+        val activity = launchAndWaitForDestroyed(ACTIVITY_ACTIVE_URL)
 
-        scenario.onActivity { activity ->
-            assertTrue(
-                "ShareActivity must finish itself when the shared URL is already downloading",
-                activity.isFinishing
-            )
-        }
-        scenario.close()
+        assertTrue(
+            "ShareActivity must finish itself when the shared URL is already downloading",
+            activity.isFinishing
+        )
     }
 
     // -------------------------------------------------------------------------
@@ -264,6 +250,49 @@ class ShareFlowTest {
             type = "text/plain"
             extraText?.let { putExtra(Intent.EXTRA_TEXT, it) }
         }
+
+    private fun shareActivityIntent(extraText: String): Intent =
+        Intent(context, ShareActivity::class.java).apply {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, extraText)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    /**
+     * Launches [ShareActivity] with a shared URL and waits for it to be
+     * destroyed. Both [ActivityScenario] and Instrumentation.startActivitySync
+     * wait for RESUME, which never arrives when ShareActivity finishes itself
+     * in onCreate, so start it directly and observe its lifecycle instead.
+     */
+    private fun launchAndWaitForDestroyed(extraText: String): Activity {
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val activityRef = AtomicReference<Activity?>()
+        val destroyed = CountDownLatch(1)
+        val callback = ActivityLifecycleCallback { activity, stage ->
+            if (activity is ShareActivity) {
+                if (stage == Stage.CREATED) activityRef.set(activity)
+                if (stage == Stage.DESTROYED) {
+                    activityRef.compareAndSet(null, activity)
+                    destroyed.countDown()
+                }
+            }
+        }
+        monitor.addLifecycleCallback(callback)
+        try {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.runOnMainSync {
+                context.startActivity(shareActivityIntent(extraText))
+            }
+            assertTrue(
+                "ShareActivity should finish and be destroyed",
+                destroyed.await(10, TimeUnit.SECONDS),
+            )
+            return requireNotNull(activityRef.get())
+        } finally {
+            monitor.removeLifecycleCallback(callback)
+        }
+    }
 
     /**
      * Mirrors [ShareActivity]'s active-status lookup: the first record whose

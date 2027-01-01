@@ -1,6 +1,7 @@
 package com.umairdevus.pakgrab.service
 
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import dagger.hilt.android.AndroidEntryPoint
@@ -30,6 +31,12 @@ class DownloadService : Service() {
             indeterminate = true,
         )
         startForeground(NotificationHelper.FOREGROUND_NOTIFICATION_ID, notification)
+        if (markCreatedAndConsumePendingStop()) stopSelf()
+    }
+
+    override fun onDestroy() {
+        markDestroyed()
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -59,5 +66,53 @@ class DownloadService : Service() {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_PROGRESS = "extra_progress"
         const val EXTRA_INDETERMINATE = "extra_indeterminate"
+
+        private val stateLock = Any()
+        private var instanceCreated = false
+        private var pendingStop = false
+
+        /**
+         * Clears a deferred stop request just before the queue requests a new
+         * foreground start, so a quick pause -> resume cycle keeps the service
+         * alive instead of stopping the instance that is about to be created.
+         */
+        fun onStartRequested() {
+            synchronized(stateLock) { pendingStop = false }
+        }
+
+        /**
+         * Stops the service, or defers the stop until [onCreate] has called
+         * [startForeground] when the service has not been created yet. Calling
+         * Context.stopService during that window makes Android report
+         * ForegroundServiceDidNotStartInTimeException and kill the app.
+         */
+        fun stopFromQueue(context: Context) {
+            val stopNow = synchronized(stateLock) {
+                if (instanceCreated) {
+                    true
+                } else {
+                    pendingStop = true
+                    false
+                }
+            }
+            if (stopNow) {
+                runCatching {
+                    context.stopService(Intent(context, DownloadService::class.java))
+                }
+            }
+        }
+
+        private fun markCreatedAndConsumePendingStop(): Boolean =
+            synchronized(stateLock) {
+                instanceCreated = true
+                val stop = pendingStop
+                pendingStop = false
+                stop
+            }
+
+        private fun markDestroyed() = synchronized(stateLock) {
+            instanceCreated = false
+            pendingStop = false
+        }
     }
 }

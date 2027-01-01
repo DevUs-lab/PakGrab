@@ -284,13 +284,13 @@ class DownloadQueue @Inject constructor(
             putExtra(DownloadService.EXTRA_PROGRESS, 0)
             putExtra(DownloadService.EXTRA_INDETERMINATE, true)
         }
+        DownloadService.onStartRequested()
         runCatching { ContextCompat.startForegroundService(context, intent) }
             .onFailure { Log.w(TAG, "Could not start foreground service", it) }
     }
 
     private fun stopService() {
-        runCatching { context.stopService(Intent(context, DownloadService::class.java)) }
-            .onFailure { Log.w(TAG, "Could not stop foreground service", it) }
+        DownloadService.stopFromQueue(context)
     }
 
     // -------------------------------------------------------------------------
