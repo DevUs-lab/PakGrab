@@ -255,8 +255,11 @@ commit hash and test evidence to the log in section 7.
   tests + device verification if attached; revert with reason if broken).
   (commit 9fc0967; Android unit tests 138 pass, `lintDebug` OK; device smoke
   downloaded icon128.png with matching SHA-256)
-- [ ] C3 Android direct-file network/VPN errors and resume (+ tests + device
-  check if attached).
+- [x] C3 Android direct-file network/VPN errors and resume (+ tests + device
+  check if attached). (commit 3d00ff8; Android unit tests 140 pass, `lintDebug`
+  OK; device smoke on attached Infinix X6837: mid-download connection drop
+  classified NETWORK_ERROR, airplane-mode reconnect logged RESUMED and
+  finished with matching SHA-256)
 
 ### Phase D — Finish
 - [ ] D1 Update README, website, CHANGELOG and release notes for Plan 2
@@ -454,3 +457,27 @@ commit hash and test evidence to the log in section 7.
   matching the repository file (`A7E3F902...3EF897`), confirming
   youtubedl-android 0.18.1 accepts the option and device downloads still work.
   No revert needed.
+- 2027-01-01: C3 done (commit 3d00ff8). `DownloadErrorMessages.classify` now
+  maps direct-file network failures to `NETWORK`: failed to establish a new
+  connection, connection reset/refused, name/service not known, nodename nor
+  servname, no address associated with hostname, temporary name-resolution
+  failure, EOF occurred, remote disconnected, and HTTP 5xx. HTTP 403 stays
+  `VPN_OR_BLOCKED` and uses the VPN-aware blocked message; 404 stays `UNKNOWN`
+  with the original text. `DownloadWorker` already marks `NETWORK` errors
+  PAUSED with the network message and keeps the record so the connectivity
+  callback re-enqueues it with resume=true. Tests added in
+  `DownloadErrorMessageTest`: `directFileNetworkErrorsAreClassifiedAsNetwork`
+  and `directFile403UsesVpnAwareMessageBut404StaysGeneric`. Android
+  `testDebugUnitTest` 140 tests, 0 failures; `lintDebug` passes.
+  Device smoke on the attached Infinix-X6837 with a local Node HTTP server
+  (adb reverse port 8765, 3 MiB deterministic `file.zip`): the server dropped
+  the first connection after 512 KiB and rejected retries; the worker logged
+  `STARTED` then `NETWORK_ERROR` (classified as NETWORK) with the record
+  PAUSED. After switching the server to success and toggling airplane mode to
+  regain connectivity, the log showed `RESUMED`, `SAVED` and `COMPLETED`; the
+  app-private and exported files were 3145728 bytes with SHA-256
+  `99f1e184...4b88f3` matching the source file. Note: with
+  `--http-chunk-size 10M`, yt-dlp restarted the transfer from byte 0 after the
+  failed chunk (server saw a fresh request without a resume offset), so
+  "resume" here means the download job re-ran and completed with the correct
+  file, not byte-offset continuation.
